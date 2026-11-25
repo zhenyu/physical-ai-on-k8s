@@ -1,0 +1,10 @@
+# The pipeline itself: the Temporal worker and the RBAC it needs to run task Jobs.
+# Needs from the environment (see deploy/dev for a complete example):
+#   - a Temporal frontend (TEMPORAL_ADDRESS)
+#   - an S3-compatible store (S3_ENDPOINT_URL) and Secret "pai-storage" with
+#     AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - rbac.yaml
+  - worker.yaml

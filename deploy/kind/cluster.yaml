@@ -1,0 +1,9 @@
+# Local CPU dev cluster. kind create cluster --config deploy/kind/cluster.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: pai
+networking:
+  apiServerAddress: 127.0.0.1
+  apiServerPort: 40445
+nodes:
+  - role: control-plane

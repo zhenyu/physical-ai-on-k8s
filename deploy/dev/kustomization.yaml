@@ -1,0 +1,10 @@
+# Single-namespace dev stack: pipeline worker + Temporal dev server + SeaweedFS (S3 API).
+# Not for production: Temporal runs in-memory and the S3 keys are fixed dev values.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pai
+resources:
+  - namespace.yaml
+  - storage.yaml
+  - temporal.yaml
+  - ../base

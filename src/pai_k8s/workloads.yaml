@@ -1,0 +1,113 @@
+# Workload catalog: what each compute step runs, per resource profile.
+#
+#   cpu-mock  runs today on any cluster (or locally). Same task contract, CPU stand-ins.
+#   gpu       the real NVIDIA workloads. Images, commands and sizes come from the
+#             runs validated in aws-samples/sample-the-physical-ai-toolchain-on-aws;
+#             they have NOT been run on Kubernetes from this repo yet (no GPUs).
+#   default   used when the requested profile is absent (CPU-only steps).
+#
+# Placeholders: {runtime_image} and {registry} are filled from the top-level keys.
+# Override the whole file with PAI_CATALOG=/path/to/workloads.yaml.
+
+runtime_image: pai-runtime:dev
+registry: registry.example.com/physical-ai
+
+workloads:
+  finetune:
+    description: GR00T N1.6 fine-tune on a LeRobot v2 dataset (channel "training").
+    profiles:
+      cpu-mock:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.mock_finetune]
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}
+      gpu:
+        # containers/gr00t-training/Dockerfile upstream. Documented minimum: 1x L40S 48GB
+        # (ml.g6e.4xlarge: 16 vCPU, 128 GiB).
+        image: "{registry}/gr00t-training:n16"
+        command: [python, /opt/ml/code/train_entrypoint.py]
+        resources:
+          requests: {cpu: "14", memory: 100Gi, nvidia.com/gpu: "1", ephemeral-storage: 200Gi}
+          limits: {memory: 120Gi, nvidia.com/gpu: "1"}
+        node_selector: {nvidia.com/gpu.product: NVIDIA-L40S}
+        tolerations:
+          - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+        shm_size: 32Gi
+
+  finetune-n17:
+    description: >-
+      GR00T N1.7 fine-tune. gpu: 1x L40S with the vision tower frozen (TUNE_VISUAL=0).
+      gpu-4x: full fine-tune incl. vision tower; needs 4 GPUs (DeepSpeed ZeRO), 1 GPU OOMs.
+    profiles:
+      cpu-mock:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.mock_finetune]
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}
+      gpu:
+        # Validated: 1x L40S (g6e.4xlarge), 15 steps: 125 s of training (8.3 s/step),
+        # 28 min end to end of which ~21 min was pulling the 22.6 GB image.
+        image: "{registry}/gr00t-training:n17"
+        command: [python, /opt/ml/code/train_entrypoint.py]
+        env: {TUNE_VISUAL: "0"}
+        resources:
+          requests: {cpu: "14", memory: 110Gi, nvidia.com/gpu: "1", ephemeral-storage: 200Gi}
+          limits: {memory: 120Gi, nvidia.com/gpu: "1"}
+        node_selector: {nvidia.com/gpu.product: NVIDIA-L40S}
+        tolerations:
+          - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+        shm_size: 32Gi
+      gpu-4x:
+        # Validated: 4x L40S (ml.g6e.12xlarge: 48 vCPU, 384 GiB), 100 steps in 917 s.
+        image: "{registry}/gr00t-training:n17"
+        command: [python, /opt/ml/code/train_entrypoint.py]
+        env: {TUNE_VISUAL: "1"}
+        resources:
+          requests: {cpu: "44", memory: 340Gi, nvidia.com/gpu: "4", ephemeral-storage: 200Gi}
+          limits: {memory: 360Gi, nvidia.com/gpu: "4"}
+        node_selector: {nvidia.com/gpu.product: NVIDIA-L40S}
+        tolerations:
+          - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+        shm_size: 64Gi
+
+  simeval:
+    description: Closed-loop evaluation of a checkpoint (channel "model") in Isaac Lab Arena.
+    profiles:
+      cpu-mock:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.mock_simeval]
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}
+      gpu:
+        # isaac-lab-arena-on-aws GR00T connector image. Needs an RTX-class GPU
+        # (L40S / L40 / RTX 6000 Ada / RTX PRO 6000): Isaac Sim renders, A100/H100 cannot.
+        # Validated: 1x L40S (g6e.8xlarge: 32 vCPU, 256 GiB), 200 steps + 3 episodes in 27-32 min.
+        image: "{registry}/arena-gr00t-eval:latest"
+        command: [python3, /workspace/eval_entry.py]
+        env:
+          ACCEPT_EULA: "Y"
+          OMNI_KIT_ACCEPT_EULA: "YES"
+          PRIVACY_CONSENT: "Y"
+          CARB_APP_PATH: /isaac-sim
+          ISAAC_PATH: /isaac-sim
+          EXP_PATH: /isaac-sim/apps
+        resources:
+          requests: {cpu: "28", memory: 200Gi, nvidia.com/gpu: "1", ephemeral-storage: 250Gi}
+          limits: {memory: 230Gi, nvidia.com/gpu: "1"}
+        node_selector: {nvidia.com/gpu.product: NVIDIA-L40S}
+        tolerations:
+          - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+        shm_size: 32Gi
+
+  validate:
+    description: Checks evaluation evidence against the checkpoint. CPU only, real logic.
+    profiles:
+      default:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.validate]
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: "1", memory: 1Gi}
