@@ -91,11 +91,11 @@
 
   <!-- legend -->
   <rect x="40" y="552" width="22" height="16" rx="3" class="real"/>
-  <text x="70" y="565" class="e">真实逻辑（CPU 原型里已经是真的）</text>
-  <rect x="330" y="552" width="22" height="16" rx="3" class="gpu"/>
-  <text x="360" y="565" class="e">GPU 负载（CPU 原型里用替身，接口一致）</text>
-  <rect x="650" y="552" width="22" height="16" rx="3" class="svc"/>
-  <text x="680" y="565" class="e">常驻服务</text>
-  <rect x="780" y="552" width="22" height="16" rx="3" class="wf"/>
-  <text x="810" y="565" class="e">子流水线</text>
+  <text x="70" y="565" class="e">CPU 步骤</text>
+  <rect x="160" y="552" width="22" height="16" rx="3" class="gpu"/>
+  <text x="190" y="565" class="e">GPU 步骤</text>
+  <rect x="280" y="552" width="22" height="16" rx="3" class="svc"/>
+  <text x="310" y="565" class="e">常驻服务</text>
+  <rect x="400" y="552" width="22" height="16" rx="3" class="wf"/>
+  <text x="430" y="565" class="e">子流水线</text>
 </svg>

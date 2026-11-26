@@ -32,13 +32,13 @@
   <text x="695" y="122" text-anchor="middle" class="s">世界模型把 1 条示教变成多条</text>
   <text x="695" y="140" text-anchor="middle" class="s">（换场景、光照、物体）</text>
   <rect x="590" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
-  <text x="695" y="170" text-anchor="middle" class="p">NVIDIA Cosmos 世界模型</text>
+  <text x="695" y="170" text-anchor="middle" class="p">NVIDIA Cosmos · Isaac Sim</text>
   <rect x="850" y="70" width="230" height="118" rx="10" class="gpu"/>
   <text x="965" y="98" text-anchor="middle" class="t">④ 策略训练</text>
   <text x="965" y="122" text-anchor="middle" class="s">用数据教会模型做任务</text>
   <text x="965" y="140" text-anchor="middle" class="s">（模仿学习或强化学习）</text>
   <rect x="860" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
-  <text x="965" y="170" text-anchor="middle" class="p">NVIDIA GR00T · Isaac Lab</text>
+  <text x="965" y="170" text-anchor="middle" class="p">GR00T · DreamZero · Isaac Lab</text>
   <rect x="850" y="330" width="230" height="118" rx="10" class="gpu"/>
   <text x="965" y="358" text-anchor="middle" class="t">⑤ 仿真评测</text>
   <text x="965" y="382" text-anchor="middle" class="s">让模型在仿真环境里"考试"，</text>
@@ -59,10 +59,10 @@
   <text x="425" y="430" text-anchor="middle" class="p">可接 Weights &amp; Biases</text>
   <rect x="40" y="330" width="230" height="118" rx="10" class="out"/>
   <text x="155" y="358" text-anchor="middle" class="t">⑧ 部署到机器人</text>
-  <text x="155" y="382" text-anchor="middle" class="s">模型上真机干活，</text>
+  <text x="155" y="382" text-anchor="middle" class="s">模型导出并下发到真机，</text>
   <text x="155" y="400" text-anchor="middle" class="s">运行中产生新的数据</text>
   <rect x="50" y="414" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
-  <text x="155" y="430" text-anchor="middle" class="p">机器人侧（推理服务已具备）</text>
+  <text x="155" y="430" text-anchor="middle" class="p">Jetson · 边缘集群</text>
   <path class="ln" d="M270 129H308" marker-end="url(#a)"/>
   <path class="ln" d="M310 389H272" marker-end="url(#a)"/>
   <path class="ln" d="M540 129H578" marker-end="url(#a)"/>
@@ -77,7 +77,7 @@
   <path d="M290 458V478H1080V458" stroke="#6366F1" stroke-width="1.5" fill="none"/>
   <path d="M685 478V496" stroke="#6366F1" stroke-width="1.5" fill="none"/>
   <rect x="40" y="498" width="1040" height="136" rx="12" fill="#FAFAFF" stroke="#C7D2FE"/>
-  <text x="60" y="526" class="h">本项目：支撑 ② 到 ⑦ 自动运转的平台底座（纯 Kubernetes，不绑定云厂商）</text>
+  <text x="60" y="526" class="h">本项目：支撑飞轮自动运转的平台底座（纯 Kubernetes，不绑定云厂商）</text>
   <rect x="60" y="540" width="188" height="82" rx="8" class="base"/>
   <text x="154" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">流水线编排</text>
   <text x="154" y="580" text-anchor="middle" font-size="11.5" fill="#475569">自动串联、失败重试、可追溯</text>
@@ -98,7 +98,7 @@
   <text x="970" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">多集群与边缘（可选）</text>
   <text x="970" y="580" text-anchor="middle" font-size="11.5" fill="#475569">GPU 集群和边缘统一调度</text>
   <text x="970" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">NVIDIA OSMO</text>
-  <rect x="700" y="26" width="16" height="12" rx="3" class="real"/><text x="722" y="37" class="p">CPU 上已是真实逻辑</text>
-  <rect x="850" y="26" width="16" height="12" rx="3" class="gpu"/><text x="872" y="37" class="p">需要 GPU（现用替身）</text>
+  <rect x="800" y="26" width="16" height="12" rx="3" class="real"/><text x="822" y="37" class="p">CPU 环节</text>
+  <rect x="900" y="26" width="16" height="12" rx="3" class="gpu"/><text x="922" y="37" class="p">GPU 环节</text>
   <rect x="1005" y="26" width="16" height="12" rx="3" class="out"/><text x="1027" y="37" class="p">机器人侧</text>
 </svg>
