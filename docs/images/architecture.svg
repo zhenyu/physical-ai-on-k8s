@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 710" width="1000" height="710" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Segoe UI',sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+    <style>
+      .t{font-size:15px;font-weight:700;fill:#0F172A}
+      .s{font-size:12px;fill:#475569}
+      .l{font-size:16px;font-weight:700}
+      .e{font-size:11.5px;fill:#334155}
+      .ln{stroke:#475569;stroke-width:1.6;fill:none}
+    </style>
+  </defs>
+  <rect width="1000" height="710" fill="#FFFFFF"/>
+  <rect x="20" y="70" width="965" height="180" rx="12" fill="#EEF2FF" stroke="#C7D2FE"/>
+  <rect x="20" y="285" width="965" height="110" rx="12" fill="#ECFDF5" stroke="#A7F3D0"/>
+  <rect x="20" y="420" width="965" height="145" rx="12" fill="#FFF7ED" stroke="#FED7AA"/>
+  <rect x="20" y="585" width="965" height="110" rx="12" fill="#F1F5F9" stroke="#CBD5E1"/>
+
+  <!-- entry -->
+  <rect x="170" y="10" width="240" height="38" rx="19" fill="#0F172A"/>
+  <text x="290" y="34" text-anchor="middle" font-size="14" fill="#FFFFFF" font-weight="700">用户 / CI：pai run</text>
+  <path class="ln" d="M290 48V98" marker-end="url(#a)"/>
+
+  <!-- control layer -->
+  <text x="80" y="165" text-anchor="middle" class="l" fill="#4338CA">控制层</text>
+  <rect x="170" y="100" width="240" height="120" rx="8" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.5"/>
+  <text x="290" y="135" text-anchor="middle" class="t">Temporal</text>
+  <text x="290" y="162" text-anchor="middle" class="s">流水线状态与历史</text>
+  <text x="290" y="182" text-anchor="middle" class="s">重试 · 超时 · 取消</text>
+  <text x="290" y="202" text-anchor="middle" class="s">worker 重启不丢进度</text>
+
+  <path class="ln" d="M412 160H478" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="445" y="150" text-anchor="middle" class="e">任务队列</text>
+
+  <rect x="480" y="100" width="260" height="120" rx="8" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.5"/>
+  <text x="610" y="135" text-anchor="middle" class="t">Pipeline worker</text>
+  <text x="610" y="162" text-anchor="middle" class="s">TrainEvalWorkflow · FlywheelWorkflow</text>
+  <text x="610" y="182" text-anchor="middle" class="s">门禁、分支、子流水线</text>
+  <text x="610" y="202" text-anchor="middle" class="s">起停服务、注册模型</text>
+
+  <path class="ln" d="M740 126H783" marker-end="url(#a)"/>
+  <path class="ln" d="M740 194H783" marker-end="url(#a)"/>
+  <rect x="785" y="100" width="180" height="52" rx="8" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="875" y="122" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">ModelRegistry 接口</text>
+  <text x="875" y="141" text-anchor="middle" class="s">对象存储 · W&amp;B · noop</text>
+  <rect x="785" y="168" width="180" height="52" rx="8" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="875" y="190" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">Executor 接口</text>
+  <text x="875" y="209" text-anchor="middle" class="s">跑 task · 起停服务</text>
+
+  <!-- executor bus -->
+  <path class="ln" d="M875 220V268"/>
+  <path class="ln" d="M310 268H875"/>
+  <path class="ln" d="M310 268V303" marker-end="url(#a)"/>
+  <path class="ln" d="M617 268V303" marker-end="url(#a)"/>
+  <path class="ln" d="M875 268V303" marker-end="url(#a)"/>
+
+  <!-- execution layer -->
+  <text x="80" y="345" text-anchor="middle" class="l" fill="#047857">执行层</text>
+  <rect x="170" y="305" width="280" height="70" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/>
+  <text x="310" y="333" text-anchor="middle" class="t">KubernetesExecutor</text>
+  <text x="310" y="356" text-anchor="middle" class="s">单集群 · 默认</text>
+  <rect x="480" y="305" width="275" height="70" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/>
+  <text x="617" y="333" text-anchor="middle" class="t">OsmoExecutor</text>
+  <text x="617" y="356" text-anchor="middle" class="s">多集群 · 配额抢占 · 边缘（可选）</text>
+  <rect x="785" y="305" width="180" height="70" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/>
+  <text x="875" y="333" text-anchor="middle" class="t">LocalExecutor</text>
+  <text x="875" y="356" text-anchor="middle" class="s">本机进程 · 开发调试</text>
+
+  <!-- execution to compute -->
+  <path class="ln" d="M250 375V438" marker-end="url(#a)"/>
+  <text x="244" y="410" text-anchor="end" class="e">Deployment + Service</text>
+  <path class="ln" d="M400 375V438" marker-end="url(#a)"/>
+  <text x="408" y="410" class="e">Job</text>
+  <path class="ln" d="M617 375V438" marker-end="url(#a)"/>
+  <text x="625" y="410" class="e">OSMO workflow（经 OSMO 控制面下发到计算集群）</text>
+
+  <!-- compute layer -->
+  <text x="80" y="497" text-anchor="middle" class="l" fill="#C2410C">计算层</text>
+  <rect x="170" y="440" width="160" height="105" rx="8" fill="#FFFFFF" stroke="#F97316" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="250" y="472" text-anchor="middle" class="t">常驻服务</text>
+  <text x="250" y="496" text-anchor="middle" class="s">策略推理</text>
+  <text x="250" y="514" text-anchor="middle" class="s">Cosmos 推理</text>
+  <text x="250" y="533" text-anchor="middle" class="e">集群内地址给下游</text>
+
+  <rect x="360" y="440" width="605" height="105" rx="8" fill="#FFFFFF" stroke="#F97316" stroke-width="1.5"/>
+  <text x="375" y="460" class="e" font-weight="700">Task Pod（一个 task）</text>
+  <rect x="380" y="470" width="160" height="62" rx="6" fill="#FFEDD5" stroke="#FDBA74"/>
+  <text x="460" y="496" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">stage-in</text>
+  <text x="460" y="517" text-anchor="middle" class="s">下载输入到 /opt/ml</text>
+  <path class="ln" d="M540 501H568" marker-end="url(#a)"/>
+  <rect x="570" y="470" width="230" height="62" rx="6" fill="#FED7AA" stroke="#F97316"/>
+  <text x="685" y="496" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">工作负载镜像（原样）</text>
+  <text x="685" y="517" text-anchor="middle" class="s">GR00T · Arena · Isaac Lab · Cosmos</text>
+  <path class="ln" d="M800 501H828" marker-end="url(#a)"/>
+  <rect x="830" y="470" width="120" height="62" rx="6" fill="#FFEDD5" stroke="#FDBA74"/>
+  <text x="890" y="496" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">stage-out</text>
+  <text x="890" y="517" text-anchor="middle" class="s">上传输出</text>
+
+  <!-- data -->
+  <path class="ln" d="M250 608V547" marker-end="url(#a)"/>
+  <text x="258" y="582" class="e">加载模型</text>
+  <path class="ln" d="M460 608V534" marker-end="url(#a)"/>
+  <text x="468" y="582" class="e">读输入</text>
+  <path class="ln" d="M890 534V608" marker-end="url(#a)"/>
+  <text x="898" y="582" class="e">写输出</text>
+
+  <text x="80" y="645" text-anchor="middle" class="l" fill="#334155">数据层</text>
+  <rect x="170" y="610" width="795" height="65" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5"/>
+  <text x="567" y="636" text-anchor="middle" class="t">S3 兼容对象存储</text>
+  <text x="567" y="660" text-anchor="middle" class="s">原始数据 · 数据集 · checkpoint · 评测报告 · 注册记录　｜　SeaweedFS / Ceph RGW / MinIO / 云对象存储</text>
+</svg>

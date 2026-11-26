@@ -1,7 +1,7 @@
 # 设计文档：Physical AI on Kubernetes
 
 状态：CPU 原型已完成并在 kind 上验证；GPU 部分只有接口，等资源到位。
-本文讲整体设计和关键取舍，具体用法见 [install.md](install.md)、[gpu-workloads.md](gpu-workloads.md)、[osmo.md](osmo.md)。
+本文讲整体设计和关键取舍（图在 [images/](images/)，SVG 和 PNG 各一份，PNG 可以直接贴进 PPT），具体用法见 [install.md](install.md)、[gpu-workloads.md](gpu-workloads.md)、[osmo.md](osmo.md)。
 
 ## 1. 背景
 
@@ -30,26 +30,7 @@
 
 ## 3. 总体架构
 
-```
-                    ┌──────────────────────── 控制层 ────────────────────────┐
-  pai run / API ──► │ Temporal          流水线状态、重试、超时、取消、历史          │
-                    │   └ pipeline worker   workflow 代码 + activity             │
-                    │        │                                                 │
-                    │        ├─ ModelRegistry 接口 ── store / W&B / noop        │
-                    │        └─ Executor 接口                                   │
-                    └──────────────┬──────────────┬──────────────┬─────────────┘
-                                   │              │              │
-                 ┌─────────────────▼──┐  ┌────────▼───────┐  ┌───▼────────────────┐
-     执行层      │ KubernetesExecutor │  │ OsmoExecutor   │  │ LocalExecutor      │
-                 │ Job / Deployment   │  │ OSMO workflow  │  │ 本机子进程（开发） │
-                 └─────────┬──────────┘  └────────┬───────┘  └────────────────────┘
-                           │                      │ 多集群、配额、边缘
-                 ┌─────────▼──────────────────────▼───────────────────────────┐
-     计算层      │ task pod：stage-in ─► 工作负载镜像（原样）─► stage-out       │
-                 └─────────┬──────────────────────────────────────────────────┘
-                           ▼
-     数据层        S3 兼容对象存储：原始数据、数据集、checkpoint、评测报告、注册记录
-```
+![总体架构](images/architecture.svg)
 
 各层只通过一个窄接口和下一层打交道：
 
@@ -66,10 +47,7 @@
 
 **Pipeline（workflow）**：一张步骤图，用 Python 写在 Temporal workflow 里。两条：
 
-```
-FlywheelWorkflow     Ingest ─► Generate ─► Merge ─► TrainEvalWorkflow（子 workflow）
-TrainEvalWorkflow    Train ─► [PolicyServer] ─► Eval ─► Validate ─► Gate ─► Register
-```
+![两条流水线](images/pipelines.svg)
 
 模仿学习（GR00T 微调 + Arena 评测）和强化学习（Isaac Lab 训练 + 回放评测）用同一个 `TrainEvalWorkflow`，
 只是 workload 不同。
@@ -142,6 +120,8 @@ W&B 实现已经写好（还没在真实 W&B 上验证）。换注册中心只�
 
 两者分工不同：Temporal 管流水线，OSMO 管 GPU 平台。`PAI_EXECUTOR=osmo` 时，每个 task 被提交成一个 OSMO workflow，
 流水线代码和工作负载镜像都不变。服务型负载不走 OSMO。
+
+![单集群与多集群](images/deployment-modes.svg)
 
 需要 OSMO 的场景：
 
