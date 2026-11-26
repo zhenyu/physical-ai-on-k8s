@@ -33,7 +33,19 @@ def build_executor(settings: Settings) -> Executor:
             storage_secret=settings.k8s_storage_secret,
             service_account=settings.k8s_service_account,
         ))
-    raise ValueError(f"unknown executor {settings.executor!r}: expected local or kubernetes")
+    if settings.executor == "osmo":
+        from pai_k8s.executors.osmo import OsmoExecutor, OsmoSettings
+
+        if not settings.osmo_url:
+            raise ValueError("PAI_EXECUTOR=osmo needs PAI_OSMO_URL")
+        return OsmoExecutor(catalog, OsmoSettings(
+            url=settings.osmo_url.rstrip("/"),
+            pool=settings.osmo_pool,
+            token=settings.osmo_token,
+            dev_user=settings.osmo_dev_user,
+            host_header=settings.osmo_host_header,
+        ))
+    raise ValueError(f"unknown executor {settings.executor!r}: expected local, kubernetes or osmo")
 
 
 def build_worker(client: Client, settings: Settings, executor: Executor, registry: ModelRegistry,

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
+import os
 import dataclasses
 import json
 import sys
@@ -109,6 +111,21 @@ def cmd_wait(args) -> None:
     _print_result(asyncio.run(go()))
 
 
+@contextlib.contextmanager
+def _child_stdout_to_stderr():
+    """The embedded Temporal dev server writes a banner to the stdout it inherits; point
+    fd 1 at stderr while it starts so this command's stdout stays pure JSON."""
+    sys.stdout.flush()
+    saved = os.dup(1)
+    os.dup2(2, 1)
+    try:
+        yield
+    finally:
+        sys.stdout.flush()
+        os.dup2(saved, 1)
+        os.close(saved)
+
+
 def cmd_local_run(args) -> None:
     from temporalio.testing import WorkflowEnvironment
 
@@ -125,11 +142,20 @@ def cmd_local_run(args) -> None:
     if args.dataset.startswith("file:") and not storage.FileStore.path(args.dataset).exists():
         write_demo_dataset(storage.FileStore.path(args.dataset), 8)
     settings = Settings(task_queue="pai-local", max_concurrent_tasks=4)
-    executor = LocalProcessExecutor(load_catalog(), root / "work")
+    if args.executor == "osmo":
+        from pai_k8s.orchestration.worker import build_executor
+
+        env = Settings.from_env()
+        env.executor = "osmo"
+        executor = build_executor(env)
+    else:
+        executor = LocalProcessExecutor(load_catalog(), root / "work")
     registry = get_registry(args.registry, root_uri=storage.join(args.artifact_root, "registry"))
 
     async def go():
-        async with await WorkflowEnvironment.start_local(dev_server_startup_timeout=timedelta(seconds=60)) as env:
+        with _child_stdout_to_stderr():
+            env_cm = await WorkflowEnvironment.start_local(dev_server_startup_timeout=timedelta(seconds=60))
+        async with env_cm as env:
             with ThreadPoolExecutor(max_workers=4) as pool:
                 async with build_worker(env.client, settings, executor, registry, pool):
                     return await _execute(env.client, _request(args), settings.task_queue,
@@ -202,6 +228,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--dataset", default=None)
     p.add_argument("--artifact-root", default=None)
     p.add_argument("--registry", default="store", help="store | noop | wandb")
+    p.add_argument("--executor", default="local", choices=["local", "osmo"],
+                   help="osmo: run tasks as OSMO workflows (PAI_OSMO_* env); needs s3:// URIs OSMO can reach")
     p.set_defaults(func=cmd_local_run)
 
     p = sub.add_parser("run")

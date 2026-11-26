@@ -9,6 +9,7 @@ dependencies = [
     "kubernetes>=31",
     "boto3>=1.34",
     "pyyaml>=6",
+    "requests>=2.31",
 ]
 
 [project.optional-dependencies]

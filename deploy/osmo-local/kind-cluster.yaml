@@ -1,0 +1,32 @@
+# NVIDIA OSMO 6.2 quick-start on kind, CPU only, 3 nodes instead of the quick-start's 6.
+# Fixed host ports so a Windows/WSL host can reach it:
+#   API server 127.0.0.1:40446, OSMO UI/API 127.0.0.1:40480 (send Host: quick-start.osmo).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: osmo
+networking:
+  apiServerAddress: 127.0.0.1
+  apiServerPort: 40446
+nodes:
+  - role: control-plane
+  # OSMO control plane, KAI, Postgres, Redis, LocalStack S3, ingress.
+  - role: worker
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "node_group=service"
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 40480
+        listenAddress: 127.0.0.1
+        protocol: TCP
+  # Workflow task pods (the OSMO compute plane schedules onto this node).
+  - role: worker
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "node_group=compute"

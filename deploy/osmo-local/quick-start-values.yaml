@@ -1,0 +1,20 @@
+# Overlay for NVIDIA OSMO quick-start chart 1.2.1 (OSMO 6.2) on the 3-node kind cluster
+# in kind-cluster.yaml: everything except workflow pods on the node labelled
+# node_group=service; workflow pods on node_group=compute.
+# (The quick-start chart expects separate ingress/data/kai-scheduler nodes; too heavy for a laptop.)
+ingress-nginx:
+  controller:
+    nodeSelector:
+      node_group: service
+
+service:
+  services:
+    postgres:
+      nodeSelector:
+        node_group: service
+    redis:
+      nodeSelector:
+        node_group: service
+    localstackS3:
+      nodeSelector:
+        node_group: service

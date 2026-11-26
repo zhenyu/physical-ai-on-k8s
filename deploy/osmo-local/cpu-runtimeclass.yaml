@@ -1,0 +1,9 @@
+# CPU-only dev clusters: the OSMO quick-start default platform gives workflow pods
+# runtimeClassName "nvidia" (it assumes nvkind + NVIDIA Container Toolkit). Without that
+# RuntimeClass the API server rejects every task pod. Map the name to plain runc so CPU
+# workflows run. Never apply this on a cluster with real GPUs.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: nvidia
+handler: runc

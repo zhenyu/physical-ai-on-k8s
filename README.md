@@ -46,6 +46,7 @@ src/pai_k8s/
   executors/
     kubernetes.py        task → K8s Job（stage-in / main / stage-out），等待、接管、失败诊断
     local.py             task → 本地子进程，同样的目录约定
+    osmo.py              task → NVIDIA OSMO workflow（多集群、KAI 配额和抢占、exec），见 docs/osmo.md
   orchestration/
     workflows.py         Temporal workflow：TrainEvalWorkflow
     activities.py        run_task / register_model，中断策略
@@ -60,7 +61,9 @@ deploy/
   base/                  worker + RBAC（生产可复用）
   dev/                   开发栈：Temporal dev server + SeaweedFS + 开发用密钥
   kind/cluster.yaml      本地 kind 集群
+  osmo-local/            本地 OSMO 6.2（kind，CPU）：up.sh 一键部署
 docs/gpu-resource-estimate.md  GPU 资源申请
+docs/osmo.md           OSMO 执行层：映射方式、本地运行、部署时踩过的坑
 ```
 
 ## 本地跑（不需要集群）
@@ -85,6 +88,12 @@ kubectl -n pai port-forward svc/temporal 8233     # Temporal UI: http://localhos
 ```
 
 `pai render-job --workload simeval --profile gpu` 可以打印任意 task 会生成的 Job 清单。
+
+## 用 OSMO 执行（可选）
+
+`PAI_EXECUTOR=osmo` 时每个 task 提交为一个 OSMO workflow：Temporal 仍然管流水线，
+OSMO 管放到哪个集群、GPU 配额、抢占和交互式调试。工作负载镜像不用改。
+本地 kind 上的完整流程和注意事项见 [docs/osmo.md](docs/osmo.md)。
 
 ## 切到 GPU
 
