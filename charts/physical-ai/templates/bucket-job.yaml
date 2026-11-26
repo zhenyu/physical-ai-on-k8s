@@ -1,0 +1,35 @@
+{{- if .Values.createBucket }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "pai.fullname" . }}-create-bucket
+  labels: {{- include "pai.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  # SeaweedFS may still be starting: retry for a few minutes.
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: create-bucket
+          image: {{ include "pai.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-c", "import sys; from pai_k8s.storage import S3Store; S3Store().ensure_bucket(sys.argv[1]); print('bucket ready:', sys.argv[1])",
+                    {{ printf "s3://%s" .Values.storage.bucket | quote }}]
+          env:
+            {{- with include "pai.s3Endpoint" . }}
+            - {name: S3_ENDPOINT_URL, value: {{ . | quote }}}
+            {{- end }}
+            - {name: AWS_REGION, value: {{ .Values.storage.external.region | quote }}}
+          envFrom:
+            - secretRef: {name: {{ include "pai.storageSecret" . }}}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+{{- end }}

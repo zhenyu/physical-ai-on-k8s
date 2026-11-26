@@ -258,7 +258,8 @@ def _pipeline_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--num-envs", type=int, default=16, help="rl: parallel environments")
     p.add_argument("--iterations", type=int, default=40, help="rl: training iterations")
     p.add_argument("--model-name", default=None)
-    p.add_argument("--profile", default="cpu-mock", help="workload profile: cpu-mock | gpu")
+    p.add_argument("--profile", default=os.environ.get("PAI_PROFILE", "cpu-mock"),
+                   help="workload profile: cpu-mock | gpu (default: $PAI_PROFILE or cpu-mock)")
     p.add_argument("--max-steps", type=int, default=300)
     p.add_argument("--task", default="pick_and_place_ur3")
     p.add_argument("--episodes", type=int, default=20)

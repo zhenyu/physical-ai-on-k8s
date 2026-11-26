@@ -65,7 +65,8 @@ workflow 停掉（失败或取消时也会停）。
 | SageMaker Model Registry | `ModelRegistry` 接口 | |
 | OSMO on EKS | `OsmoExecutor` + 本地 OSMO | 见 [docs/osmo.md](docs/osmo.md) |
 | S3、ECR | 任意 S3 兼容存储、任意镜像仓库 | |
-| IAM、Secrets Manager、CloudWatch、Terraform | 不在本仓库范围 | |
+| Terraform（基础设施） | Helm chart + Terraform 模块 | 见 docs/install.md |
+| IAM、Secrets Manager、CloudWatch | 不在本仓库范围 | |
 
 ## 代码结构
 
@@ -93,8 +94,10 @@ src/pai_k8s/
     mock_simeval.py      Arena 评测替身（可通过 policy_server_url 调用服务）
     rl_train.py, rl_eval.py, cartpole.py   真实的小型 RL（Isaac Lab 的替身）
     validate.py          真实：评测证据校验
-deploy/                  dev 栈、kind 配置、本地 OSMO
-docs/                    gpu-workloads.md、gpu-resource-estimate.md、osmo.md
+charts/physical-ai/      一站式 Helm chart
+infra/terraform/         Terraform 模块（包装 chart）
+deploy/                  kind 配置、本地 OSMO
+docs/                    install.md、gpu-workloads.md、gpu-resource-estimate.md、osmo.md
 ```
 
 ## 本地跑（不需要集群）
@@ -103,24 +106,32 @@ docs/                    gpu-workloads.md、gpu-resource-estimate.md、osmo.md
 uv venv --python 3.12 && uv pip install -e ".[dev]"
 pai local-run --pipeline flywheel --raw-zip <上游 repo>/training/data/ur3_episodes_001_027.zip --max-episodes 3 --serve-policy
 pai local-run --pipeline rl
-pytest                            # 35 个测试，含三条流水线端到端
+pytest                            # 37 个测试，含三条流水线端到端
 ```
 
 `pai local-run` 内嵌 Temporal dev server，stdout 只输出结果 JSON。
 
-## 在 Kubernetes 上跑（CPU）
+## 在 Kubernetes 上安装
+
+一条命令装齐 worker、RBAC、workload 目录、Temporal、对象存储（演示默认值，生产可指向已有服务）：
 
 ```sh
-scripts/dev-up.sh                 # kind 集群 + 构建镜像 + 部署 deploy/dev + 跑一次流水线
-# 已有集群：
-kubectl apply -k deploy/dev
-pai upload-raw --zip ur3_episodes_001_027.zip --episodes 3 --out s3://pai-artifacts/raw/ur3   # S3_ENDPOINT_URL 指向集群存储
-kubectl -n pai exec deploy/pai-worker -- pai run --pipeline flywheel --raw s3://pai-artifacts/raw/ur3 \
-    --artifact-root s3://pai-artifacts --serve-policy --run-id demo-1 --no-wait
-kubectl -n pai exec deploy/pai-worker -- pai wait demo-1
-kubectl -n pai port-forward svc/temporal 8233     # Temporal UI: http://localhost:8233
+helm install pai charts/physical-ai -n physical-ai --create-namespace --wait
+# 或者 IaC：
+terraform -chdir=infra/terraform init && terraform -chdir=infra/terraform apply -var-file=examples/dev.tfvars
 ```
 
+然后在 worker 里跑流水线（`helm status pai -n physical-ai` 会打印这些命令）：
+
+```sh
+W="kubectl -n physical-ai exec deploy/pai-physical-ai-worker --"
+$W pai run --pipeline rl --artifact-root s3://pai-artifacts --run-id rl-1
+pai upload-raw --zip ur3_episodes_001_027.zip --episodes 3 --out s3://pai-artifacts/raw/ur3   # S3_ENDPOINT_URL 指向集群存储
+$W pai run --pipeline flywheel --raw s3://pai-artifacts/raw/ur3 --serve-policy --artifact-root s3://pai-artifacts --run-id fly-1
+kubectl -n physical-ai port-forward svc/pai-physical-ai-temporal 8233     # Temporal UI
+```
+
+本地 kind 一键演示：`scripts/dev-up.sh`。完整说明（生产配置、升级、卸载、验证记录）见 [docs/install.md](docs/install.md)。
 `pai render-job --workload simeval --profile gpu` 打印任意 task 会生成的 Job 清单。
 
 ## 用 OSMO 执行（可选）
@@ -140,4 +151,4 @@ GPU 配额、抢占和交互式调试，并且边缘集群（NAT 后面）可以
 - GPU 负载没有在 K8s 上跑过（没有卡）；三个 GPU 部件待开发：Cosmos 客户端、Isaac Lab 评测脚本、
   Arena 指标里的 `checkpoint_digest`（见 docs/gpu-workloads.md）。
 - 多机分布式训练（JobSet / PyTorchJob + 整组调度）。
-- 生产部署：Temporal 用官方 chart + PostgreSQL，正式的对象存储和密钥管理。
+- 生产部署的外部依赖（Temporal + PostgreSQL、S3、W&B）chart 已支持接入，但没有在真实服务上验证过。

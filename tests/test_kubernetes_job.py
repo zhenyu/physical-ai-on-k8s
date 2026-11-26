@@ -135,3 +135,11 @@ def test_every_volume_mount_references_a_volume():
             for c in pod.get("initContainers", []) + pod["containers"]:
                 missing = {m["name"] for m in c.get("volumeMounts", [])} - volumes
                 assert not missing, f"{workload}/{profile_name} container {c['name']} mounts {missing}"
+
+
+def test_model_registry_env_does_not_leak_into_image_registry(monkeypatch):
+    """PAI_REGISTRY selects the model registry; GPU image prefixes come from PAI_IMAGE_REGISTRY."""
+    monkeypatch.setenv("PAI_REGISTRY", "store")
+    monkeypatch.setenv("PAI_IMAGE_REGISTRY", "harbor.local/pai")
+    image = load_catalog().profile("finetune", "gpu").image
+    assert image == "harbor.local/pai/gr00t-training:n16"

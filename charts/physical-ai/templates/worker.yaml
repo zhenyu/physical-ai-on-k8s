@@ -1,0 +1,117 @@
+{{- $name := include "pai.fullname" . -}}
+{{- if not (has .Values.modelRegistry.kind (list "store" "noop" "wandb")) }}
+{{- fail (printf "modelRegistry.kind must be store, noop or wandb, not %q" .Values.modelRegistry.kind) }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-worker
+  labels: {{- include "pai.labels" . | nindent 4 }}
+data:
+  TEMPORAL_ADDRESS: {{ include "pai.temporalAddress" . | quote }}
+  TEMPORAL_NAMESPACE: {{ .Values.temporal.namespace | quote }}
+  PAI_TASK_QUEUE: {{ .Values.worker.taskQueue | quote }}
+  PAI_EXECUTOR: {{ .Values.worker.executor | quote }}
+  PAI_MAX_CONCURRENT_TASKS: {{ .Values.worker.maxConcurrentTasks | quote }}
+  PAI_PROFILE: {{ .Values.profile | quote }}
+  PAI_RUNTIME_IMAGE: {{ include "pai.image" . | quote }}
+  # Image registry prefix for GPU workloads ({registry} in the catalog).
+  PAI_IMAGE_REGISTRY: {{ .Values.workloadRegistry | quote }}
+  PAI_K8S_STORAGE_SECRET: {{ include "pai.storageSecret" . | quote }}
+  PAI_K8S_TASK_SERVICE_ACCOUNT: {{ printf "%s-task" $name | quote }}
+  {{- with include "pai.s3Endpoint" . }}
+  S3_ENDPOINT_URL: {{ . | quote }}
+  {{- end }}
+  AWS_REGION: {{ .Values.storage.external.region | quote }}
+  PAI_ARTIFACT_BUCKET: {{ .Values.storage.bucket | quote }}
+  # Model registry implementation: store | noop | wandb.
+  PAI_REGISTRY: {{ .Values.modelRegistry.kind | quote }}
+  {{- if eq .Values.modelRegistry.kind "wandb" }}
+  WANDB_PROJECT: {{ .Values.modelRegistry.wandb.project | quote }}
+  WANDB_ENTITY: {{ .Values.modelRegistry.wandb.entity | quote }}
+  PAI_WANDB_REGISTRY_PATH: {{ .Values.modelRegistry.wandb.registryPath | quote }}
+  {{- end }}
+  PAI_REGISTRY_ROOT: {{ printf "s3://%s/registry" .Values.storage.bucket | quote }}
+  {{- with .Values.catalogOverride }}
+  PAI_CATALOG: /etc/pai/workloads.yaml
+  {{- end }}
+  {{- range $k, $v := .Values.worker.extraEnv }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}
+{{- with .Values.catalogOverride }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-catalog
+  labels: {{- include "pai.labels" $ | nindent 4 }}
+data:
+  workloads.yaml: |
+    {{- . | nindent 4 }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-worker
+  labels: {{- include "pai.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels: {{- include "pai.selector" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels: {{- include "pai.selector" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+      annotations:
+        checksum/config: {{ printf "%s%s" (toJson .Values) .Chart.AppVersion | sha256sum | trunc 12 | quote }}
+    spec:
+      serviceAccountName: {{ $name }}-worker
+      # Longer than the worker's graceful_shutdown_timeout (10 s): running tasks hand over.
+      terminationGracePeriodSeconds: 30
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: worker
+          image: {{ include "pai.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["pai-worker"]
+          env:
+            - name: PAI_K8S_NAMESPACE
+              valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+            {{- if eq .Values.modelRegistry.kind "wandb" }}
+            - name: WANDB_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "modelRegistry.wandb.apiKeySecret is required for wandb" .Values.modelRegistry.wandb.apiKeySecret }}
+                  key: WANDB_API_KEY
+            {{- end }}
+            {{- range .Values.worker.extraSecretEnv }}
+            - name: {{ .name }}
+              valueFrom: {secretKeyRef: {name: {{ .secret }}, key: {{ .key }}}}
+            {{- end }}
+          envFrom:
+            - configMapRef: {name: {{ $name }}-worker}
+            - secretRef: {name: {{ include "pai.storageSecret" . }}}
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+          {{- if .Values.catalogOverride }}
+          volumeMounts:
+            - {name: catalog, mountPath: /etc/pai, readOnly: true}
+          {{- end }}
+      {{- if .Values.catalogOverride }}
+      volumes:
+        - name: catalog
+          configMap: {name: {{ $name }}-catalog}
+      {{- end }}

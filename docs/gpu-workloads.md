@@ -40,7 +40,7 @@ GPU 污点 `nvidia.com/gpu:NoSchedule`。仿真类负载必须是 RTX 架构（L
 | `rl-train` | Isaac Lab 强化学习 | 真实的小型 RL（cart-pole） | 上游镜像**原样可用**，未跑过 | 1 × L40S（RTX） |
 | `rl-eval` | 策略评测 | 真实（cart-pole 回放） | **待开发**：Isaac Lab play + 指标输出 | 1 × L40S（RTX） |
 
-“原样可用”= 上游镜像已经读写同样的 `/opt/ml` 约定，只需构建镜像、推到仓库、设置 `PAI_REGISTRY`。
+“原样可用”= 上游镜像已经读写同样的 `/opt/ml` 约定，只需构建镜像、推到仓库、设置 `PAI_IMAGE_REGISTRY`（GPU 镜像的仓库前缀）。
 
 ## ingest（CPU，真实）
 
@@ -122,6 +122,6 @@ GPU 污点 `nvidia.com/gpu:NoSchedule`。仿真类负载必须是 RTX 架构（L
 ## 切换步骤（拿到 GPU 后）
 
 1. 集群装 GPU Operator；确认节点有 `nvidia.com/gpu.product` 标签，按实际卡型改 `node_selector`。
-2. 构建上游镜像推到仓库，设置 `PAI_REGISTRY`；HF / NGC token 放进 Secret，挂给 worker 和任务。
+2. 构建上游镜像推到仓库，设置 `PAI_IMAGE_REGISTRY`（GPU 镜像的仓库前缀）；HF / NGC token 放进 Secret，挂给 worker 和任务。
 3. 先单步验证：`pai render-job --workload finetune --profile gpu` 看清单，`kubectl apply --dry-run=server` 校验，再跑 `--pipeline train-eval --profile gpu`。
 4. 补齐“待开发”的三项：`cosmos_transfer_client`、`rl-eval` 评测脚本、Arena `metrics.json` 的 `checkpoint_digest`。

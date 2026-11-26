@@ -87,6 +87,6 @@ def load_catalog(path: str | Path | None = None, runtime_image: str | None = Non
     image = runtime_image or os.environ.get("PAI_RUNTIME_IMAGE")
     if image:
         data["runtime_image"] = image
-    if os.environ.get("PAI_REGISTRY"):
-        data["registry"] = os.environ["PAI_REGISTRY"]
+    if os.environ.get("PAI_IMAGE_REGISTRY"):
+        data["registry"] = os.environ["PAI_IMAGE_REGISTRY"]
     return Catalog(data)

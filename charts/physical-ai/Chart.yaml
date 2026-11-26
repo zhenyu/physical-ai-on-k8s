@@ -1,0 +1,10 @@
+apiVersion: v2
+name: physical-ai
+description: >-
+  Physical AI pipelines (data ingest, synthetic data, GR00T fine-tune, Arena evaluation,
+  RL, model registration) on plain Kubernetes, orchestrated by Temporal. One install:
+  worker, RBAC, workload catalog, and optionally a dev Temporal server and S3 store.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords: [physical-ai, robotics, temporal, gr00t, isaac-lab]

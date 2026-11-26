@@ -1,0 +1,114 @@
+{{- $name := include "pai.fullname" . -}}
+{{- $secretName := include "pai.storageSecret" . -}}
+{{- /* Random keys on install, the same keys on every upgrade (read back from the cluster). */ -}}
+{{- $accessKey := randAlphaNum 20 -}}
+{{- $secretKey := randAlphaNum 40 -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $secretName -}}
+{{- if and $existing $existing.data -}}
+{{- $accessKey = index $existing.data "AWS_ACCESS_KEY_ID" | b64dec -}}
+{{- $secretKey = index $existing.data "AWS_SECRET_ACCESS_KEY" | b64dec -}}
+{{- end -}}
+{{- if and .Values.storage.existingSecret (eq .Values.storage.mode "seaweedfs") -}}
+{{- fail "storage.mode=seaweedfs generates its own keys; leave storage.existingSecret empty" -}}
+{{- end -}}
+{{- if not .Values.storage.existingSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secretName }}
+  labels: {{- include "pai.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: {{ $accessKey | quote }}
+  AWS_SECRET_ACCESS_KEY: {{ $secretKey | quote }}
+{{- if eq .Values.storage.mode "seaweedfs" }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}-seaweedfs-s3
+  labels: {{- include "pai.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  s3.json: |
+    {"identities": [{"name": "pai",
+                     "credentials": [{"accessKey": {{ $accessKey | quote }}, "secretKey": {{ $secretKey | quote }}}],
+                     "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}
+{{- end }}
+{{- end }}
+{{- if eq .Values.storage.mode "seaweedfs" }}
+---
+{{- if .Values.storage.seaweedfs.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-seaweedfs
+  labels: {{- include "pai.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.storage.seaweedfs.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.seaweedfs.persistence.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-seaweedfs
+  labels: {{- include "pai.labels" . | nindent 4 }}
+    app.kubernetes.io/component: storage
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{- include "pai.selector" . | nindent 6 }}
+      app.kubernetes.io/component: storage
+  template:
+    metadata:
+      labels: {{- include "pai.selector" . | nindent 8 }}
+        app.kubernetes.io/component: storage
+      annotations:
+        # Restart SeaweedFS when its keys change.
+        checksum/keys: {{ printf "%s/%s" $accessKey $secretKey | sha256sum | trunc 12 | quote }}
+    spec:
+      containers:
+        - name: seaweedfs
+          image: {{ .Values.storage.seaweedfs.image }}
+          imagePullPolicy: IfNotPresent
+          args: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json",
+                 "-volume.max=0", "-master.volumeSizeLimitMB=1024"]
+          ports:
+            - {name: s3, containerPort: 8333}
+          readinessProbe:
+            tcpSocket: {port: 8333}
+            periodSeconds: 5
+          resources: {{- toYaml .Values.storage.seaweedfs.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: config, mountPath: /etc/seaweedfs, readOnly: true}
+      volumes:
+        - name: data
+          {{- if .Values.storage.seaweedfs.persistence.enabled }}
+          persistentVolumeClaim: {claimName: {{ $name }}-seaweedfs}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: config
+          secret: {secretName: {{ $name }}-seaweedfs-s3}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-s3
+  labels: {{- include "pai.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "pai.selector" . | nindent 4 }}
+    app.kubernetes.io/component: storage
+  ports:
+    - {name: s3, port: 8333, targetPort: 8333}
+{{- end }}

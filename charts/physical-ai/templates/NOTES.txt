@@ -1,0 +1,24 @@
+physical-ai {{ .Chart.AppVersion }} is installed in namespace {{ .Release.Namespace }}.
+
+  Temporal:       {{ include "pai.temporalAddress" . }} ({{ .Values.temporal.mode }})
+  Object storage: {{ include "pai.s3Endpoint" . | default "AWS S3" }} ({{ .Values.storage.mode }}), bucket s3://{{ .Values.storage.bucket }}
+  Workloads:      profile {{ .Values.profile }}, executor {{ .Values.worker.executor }}
+  Model registry: {{ .Values.modelRegistry.kind }}
+
+Run a pipeline from the worker:
+
+  W="kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "pai.fullname" . }}-worker --"
+  $W pai run --pipeline rl --artifact-root s3://{{ .Values.storage.bucket }} --run-id rl-1
+  $W pai demo-dataset --out s3://{{ .Values.storage.bucket }}/datasets/demo
+  $W pai run --pipeline train-eval --serve-policy --dataset s3://{{ .Values.storage.bucket }}/datasets/demo \
+      --artifact-root s3://{{ .Values.storage.bucket }} --run-id demo-1
+
+Real teleop data (flywheel): upload Zarr episodes with `pai upload-raw`, then
+  $W pai run --pipeline flywheel --raw s3://{{ .Values.storage.bucket }}/raw/ur3 --serve-policy \
+      --artifact-root s3://{{ .Values.storage.bucket }} --run-id fly-1
+{{- if eq .Values.temporal.mode "dev" }}
+
+Temporal UI:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "pai.fullname" . }}-temporal 8233
+  open http://localhost:8233
+{{- end }}

@@ -1,0 +1,46 @@
+{{- if eq .Values.temporal.mode "dev" }}
+{{- $name := include "pai.fullname" . }}
+# Temporal dev server: one binary, in-memory. Workflow history is lost on restart.
+# Production: temporal.mode=external pointing at the Temporal Helm chart (PostgreSQL) or Temporal Cloud.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-temporal
+  labels: {{- include "pai.labels" . | nindent 4 }}
+    app.kubernetes.io/component: temporal
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "pai.selector" . | nindent 6 }}
+      app.kubernetes.io/component: temporal
+  template:
+    metadata:
+      labels: {{- include "pai.selector" . | nindent 8 }}
+        app.kubernetes.io/component: temporal
+    spec:
+      containers:
+        - name: temporal
+          image: {{ .Values.temporal.dev.image }}
+          imagePullPolicy: IfNotPresent
+          args: ["server", "start-dev", "--ip", "0.0.0.0", "--ui-ip", "0.0.0.0",
+                 "--namespace", {{ .Values.temporal.namespace | quote }}, "--log-level", "warn"]
+          ports:
+            - {name: grpc, containerPort: 7233}
+            - {name: ui, containerPort: 8233}
+          readinessProbe:
+            tcpSocket: {port: 7233}
+            periodSeconds: 5
+          resources: {{- toYaml .Values.temporal.dev.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-temporal
+  labels: {{- include "pai.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "pai.selector" . | nindent 4 }}
+    app.kubernetes.io/component: temporal
+  ports:
+    - {name: grpc, port: 7233, targetPort: 7233}
+    - {name: ui, port: 8233, targetPort: 8233}
+{{- end }}

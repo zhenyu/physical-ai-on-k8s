@@ -1,0 +1,78 @@
+# Defaults are a complete, self-contained CPU demo: dev Temporal, SeaweedFS, cpu-mock workloads.
+# Production: temporal.mode=external, storage.mode=external, profile=gpu, registry for GPU images.
+
+# pai-runtime image: the worker, the stage-in/stage-out helpers and the CPU task programs.
+image:
+  repository: pai-runtime
+  tag: dev
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Registry prefix for the GPU workload images in the catalog ({registry} in workloads.yaml).
+workloadRegistry: registry.example.com/physical-ai
+
+worker:
+  replicas: 1
+  # kubernetes: tasks are Jobs (and Deployments for services) in the release namespace.
+  executor: kubernetes
+  taskQueue: pai-pipeline
+  maxConcurrentTasks: 16
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+  nodeSelector: {}
+  tolerations: []
+  extraEnv: {}
+  # Secrets exposed to the worker as env, e.g. WANDB_API_KEY, HF_TOKEN.
+  extraSecretEnv: []     # [{name: HF_TOKEN, secret: hf-token, key: token}]
+
+temporal:
+  # dev: a single-pod Temporal dev server in this release (in-memory, for demos).
+  # external: an existing Temporal cluster or Temporal Cloud.
+  mode: dev
+  namespace: default
+  external:
+    address: ""          # host:port, e.g. temporal-frontend.temporal.svc:7233
+  dev:
+    image: temporalio/temporal:latest
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 1Gi}
+
+storage:
+  # seaweedfs: an S3-compatible store in this release. external: any S3 API endpoint.
+  mode: seaweedfs
+  bucket: pai-artifacts
+  external:
+    endpoint: ""         # e.g. https://s3.example.com (leave empty for AWS S3)
+    region: us-east-1
+  # Secret with AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY. Empty: the chart creates one with
+  # random keys on install and keeps them on upgrade (used by SeaweedFS too).
+  existingSecret: ""
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    persistence:
+      enabled: false     # true: a PVC, so data survives pod restarts
+      size: 20Gi
+      storageClass: ""
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 1Gi}
+
+modelRegistry:
+  # store: JSON records in object storage; noop; wandb (needs wandb.apiKeySecret).
+  kind: store
+  wandb:
+    project: physical-ai
+    entity: ""
+    apiKeySecret: ""     # Secret with key WANDB_API_KEY
+    registryPath: "wandb-registry-model/{name}"
+
+# Default workload profile for `pai run` inside the worker: cpu-mock | gpu.
+profile: cpu-mock
+
+# Replace the packaged workload catalog (src/pai_k8s/workloads.yaml) with your own.
+catalogOverride: ""
+
+# Create the bucket after install/upgrade (post-install hook Job).
+createBucket: true
