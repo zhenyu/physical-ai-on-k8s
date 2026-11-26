@@ -21,7 +21,7 @@
   <rect width="1000" height="420" fill="#FFFFFF"/>
 
   <!-- single cluster -->
-  <text x="40" y="34" class="h">单集群（开发与小规模）</text>
+  <text x="40" y="34" class="h">数据中心（Kubernetes 执行器）</text>
   <rect x="30" y="50" width="290" height="340" rx="12" fill="#FAFAFA" stroke="#CBD5E1"/>
   <text x="48" y="74" class="e" font-weight="700">K8s 集群</text>
   <rect x="55" y="88" width="240" height="56" rx="8" class="ctl"/>
@@ -31,17 +31,17 @@
   <text x="183" y="168" class="e">Job / Deployment</text>
   <rect x="55" y="186" width="240" height="56" rx="8" class="run"/>
   <text x="175" y="210" text-anchor="middle" class="t">任务 Pod（GPU 节点）</text>
-  <text x="175" y="229" text-anchor="middle" class="s">默认调度器 + nodeSelector</text>
+  <text x="175" y="229" text-anchor="middle" class="s">训练 · 合成数据 · 仿真评测 · 推理</text>
   <path class="ln" d="M175 242V282" marker-start="url(#a)" marker-end="url(#a)"/>
   <rect x="55" y="284" width="240" height="56" rx="8" class="dat"/>
   <text x="175" y="308" text-anchor="middle" class="t">S3 兼容对象存储</text>
   <text x="175" y="327" text-anchor="middle" class="s">集群内或外部</text>
-  <text x="175" y="372" text-anchor="middle" class="e">同一套流水线和镜像，执行器不同</text>
+  <text x="175" y="372" text-anchor="middle" class="e">排队、配额、多集群在此基础上扩展</text>
 
   <!-- multi cluster -->
-  <text x="370" y="34" class="h">多集群 + 边缘（目标形态，OSMO）</text>
+  <text x="370" y="34" class="h">边缘设备（OSMO 执行器）</text>
   <rect x="360" y="50" width="270" height="340" rx="12" fill="#FAFAFA" stroke="#CBD5E1"/>
-  <text x="378" y="74" class="e" font-weight="700">控制集群</text>
+  <text x="378" y="74" class="e" font-weight="700">数据中心</text>
   <rect x="380" y="88" width="230" height="56" rx="8" class="ctl"/>
   <text x="495" y="112" text-anchor="middle" class="t">Temporal + pipeline worker</text>
   <text x="495" y="131" text-anchor="middle" class="s">OsmoExecutor</text>
@@ -49,35 +49,35 @@
   <text x="503" y="168" class="e">提交 / 查询 / 取消</text>
   <rect x="380" y="186" width="230" height="56" rx="8" class="osmo"/>
   <text x="495" y="210" text-anchor="middle" class="t">OSMO 控制面</text>
-  <text x="495" y="229" text-anchor="middle" class="s">放到哪个集群 · 配额 · 抢占</text>
+  <text x="495" y="229" text-anchor="middle" class="s">边缘集群注册 · 任务下发</text>
   <rect x="380" y="284" width="230" height="56" rx="8" class="dat"/>
   <text x="495" y="308" text-anchor="middle" class="t">S3 兼容对象存储</text>
-  <text x="495" y="327" text-anchor="middle" class="s">各集群的任务 Pod 直接读写</text>
+  <text x="495" y="327" text-anchor="middle" class="s">边缘任务 Pod 直接读写</text>
 
   <!-- compute clusters -->
   <rect x="720" y="56" width="250" height="82" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
-  <text x="845" y="80" text-anchor="middle" class="t">GPU 集群 A（自有机房）</text>
+  <text x="845" y="80" text-anchor="middle" class="t">实验室 RTX 工作站</text>
   <rect x="738" y="92" width="214" height="34" rx="6" class="run"/>
-  <text x="845" y="114" text-anchor="middle" class="s">backend-operator · KAI · 任务 Pod</text>
+  <text x="845" y="114" text-anchor="middle" class="s">backend-operator · 任务 Pod</text>
 
   <rect x="720" y="168" width="250" height="82" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
-  <text x="845" y="192" text-anchor="middle" class="t">GPU 集群 B（云上 / 租用）</text>
+  <text x="845" y="192" text-anchor="middle" class="t">工厂边缘节点</text>
   <rect x="738" y="204" width="214" height="34" rx="6" class="run"/>
-  <text x="845" y="226" text-anchor="middle" class="s">backend-operator · KAI · 任务 Pod</text>
+  <text x="845" y="226" text-anchor="middle" class="s">backend-operator · 任务 Pod</text>
 
   <rect x="720" y="296" width="250" height="82" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
-  <text x="845" y="320" text-anchor="middle" class="t">边缘集群（如 Jetson）</text>
+  <text x="845" y="320" text-anchor="middle" class="t">机器人（Jetson）</text>
   <rect x="738" y="332" width="214" height="34" rx="6" class="run"/>
   <text x="845" y="354" text-anchor="middle" class="s">backend-operator · 任务 Pod</text>
 
   <!-- NAT wall -->
-  <path d="M690 276V392" stroke="#DC2626" stroke-width="2" stroke-dasharray="6 4"/>
+  <path d="M690 50V392" stroke="#DC2626" stroke-width="2" stroke-dasharray="6 4"/>
   <text x="684" y="404" text-anchor="middle" font-size="11" fill="#B91C1C">NAT / 防火墙</text>
 
   <!-- dial-out connections -->
   <path d="M720 97C670 97 660 205 612 210" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#g)"/>
   <path d="M720 209C680 209 660 214 612 214" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#g)"/>
   <path d="M720 337C670 337 660 225 612 220" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#g)"/>
-  <text x="845" y="157" text-anchor="middle" font-size="12" fill="#047857">↖ 计算集群主动连出到控制面（WebSocket）</text>
-  <text x="845" y="410" text-anchor="middle" class="e">计算集群不用对外开放 API server</text>
+  <text x="845" y="157" text-anchor="middle" font-size="12" fill="#047857">↖ 边缘集群主动连出到控制面（WebSocket）</text>
+  <text x="845" y="410" text-anchor="middle" class="e">边缘设备不用开放入站端口</text>
 </svg>

@@ -95,8 +95,8 @@
   <text x="766" y="580" text-anchor="middle" font-size="11.5" fill="#475569">只登记通过门禁的模型</text>
   <text x="766" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">接口，可接 W&amp;B</text>
   <rect x="876" y="540" width="188" height="82" rx="8" class="base"/>
-  <text x="970" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">多集群与边缘</text>
-  <text x="970" y="580" text-anchor="middle" font-size="11.5" fill="#475569">GPU 集群和边缘统一调度</text>
+  <text x="970" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">边缘接入</text>
+  <text x="970" y="580" text-anchor="middle" font-size="11.5" fill="#475569">内网设备主动接入平台</text>
   <text x="970" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">NVIDIA OSMO</text>
   <rect x="800" y="26" width="16" height="12" rx="3" class="real"/><text x="822" y="37" class="p">CPU 环节</text>
   <rect x="900" y="26" width="16" height="12" rx="3" class="gpu"/><text x="922" y="37" class="p">GPU 环节</text>
