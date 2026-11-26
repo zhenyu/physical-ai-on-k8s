@@ -4,6 +4,8 @@
 的 Physical AI 飞轮搬到**纯 Kubernetes** 上，不依赖 SageMaker、AWS Batch、S3、ECR、Secrets Manager 或 IAM。
 编排用 **Temporal**，模型注册只定义接口（默认写对象存储，W&B 的实现已写好）。
 
+设计文档：[docs/design.md](docs/design.md)。
+
 当前状态：**架构和 CPU 演示**。所有流水线都可以在本机（不需要集群）或任意 K8s 集群上用 CPU 跑通，
 其中数据接入、数据合并、证据校验是真实逻辑，强化学习是一个真的会学的小环境；
 GPU 负载（GR00T、Isaac Lab Arena、Isaac Lab、Cosmos）的接口和资源已经预留，见
@@ -97,7 +99,7 @@ src/pai_k8s/
 charts/physical-ai/      一站式 Helm chart
 infra/terraform/         Terraform 模块（包装 chart）
 deploy/                  kind 配置、本地 OSMO
-docs/                    install.md、gpu-workloads.md、gpu-resource-estimate.md、osmo.md
+docs/                    design.md、install.md、gpu-workloads.md、gpu-resource-estimate.md、osmo.md
 ```
 
 ## 本地跑（不需要集群）
