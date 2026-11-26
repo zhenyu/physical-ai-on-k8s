@@ -21,7 +21,7 @@
   <rect width="1000" height="420" fill="#FFFFFF"/>
 
   <!-- single cluster -->
-  <text x="40" y="34" class="h">单集群（默认）</text>
+  <text x="40" y="34" class="h">单集群（开发与小规模）</text>
   <rect x="30" y="50" width="290" height="340" rx="12" fill="#FAFAFA" stroke="#CBD5E1"/>
   <text x="48" y="74" class="e" font-weight="700">K8s 集群</text>
   <rect x="55" y="88" width="240" height="56" rx="8" class="ctl"/>
@@ -36,10 +36,10 @@
   <rect x="55" y="284" width="240" height="56" rx="8" class="dat"/>
   <text x="175" y="308" text-anchor="middle" class="t">S3 兼容对象存储</text>
   <text x="175" y="327" text-anchor="middle" class="s">集群内或外部</text>
-  <text x="175" y="372" text-anchor="middle" class="e">一个 Helm chart 装齐，不需要 OSMO / KAI</text>
+  <text x="175" y="372" text-anchor="middle" class="e">同一套流水线和镜像，执行器不同</text>
 
   <!-- multi cluster -->
-  <text x="370" y="34" class="h">多集群 + 边缘（接入 OSMO，可选）</text>
+  <text x="370" y="34" class="h">多集群 + 边缘（目标形态，OSMO）</text>
   <rect x="360" y="50" width="270" height="340" rx="12" fill="#FAFAFA" stroke="#CBD5E1"/>
   <text x="378" y="74" class="e" font-weight="700">控制集群</text>
   <rect x="380" y="88" width="230" height="56" rx="8" class="ctl"/>
