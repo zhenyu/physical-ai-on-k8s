@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 650" width="1120" height="650" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Segoe UI',sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker>
+    <style>
+      .t{font-size:16px;font-weight:700;fill:#0F172A}
+      .s{font-size:12.5px;fill:#475569}
+      .p{font-size:11.5px;fill:#1E293B}
+      .h{font-size:16px;font-weight:700;fill:#0F172A}
+      .ln{stroke:#475569;stroke-width:2;fill:none}
+      .real{fill:#DCFCE7;stroke:#16A34A;stroke-width:1.5}
+      .gpu{fill:#FFEDD5;stroke:#F97316;stroke-width:1.5}
+      .out{fill:#FFFFFF;stroke:#94A3B8;stroke-width:1.5;stroke-dasharray:6 4}
+      .base{fill:#EEF2FF;stroke:#6366F1;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1120" height="650" fill="#FFFFFF"/>
+  <text x="40" y="40" class="h">Physical AI 飞轮：机器人怎么越用越聪明</text>
+  <rect x="40" y="70" width="230" height="118" rx="10" class="out"/>
+  <text x="155" y="98" text-anchor="middle" class="t">① 采集示教数据</text>
+  <text x="155" y="122" text-anchor="middle" class="s">人遥操作机器人完成任务，</text>
+  <text x="155" y="140" text-anchor="middle" class="s">把过程录下来（少而贵）</text>
+  <rect x="50" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="155" y="170" text-anchor="middle" class="p">机器人侧</text>
+  <rect x="310" y="70" width="230" height="118" rx="10" class="real"/>
+  <text x="425" y="98" text-anchor="middle" class="t">② 数据接入</text>
+  <text x="425" y="122" text-anchor="middle" class="s">把原始录制转成统一的</text>
+  <text x="425" y="140" text-anchor="middle" class="s">训练数据格式</text>
+  <rect x="320" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="425" y="170" text-anchor="middle" class="p">LeRobot 数据格式</text>
+  <rect x="580" y="70" width="230" height="118" rx="10" class="gpu"/>
+  <text x="695" y="98" text-anchor="middle" class="t">③ 合成数据扩充</text>
+  <text x="695" y="122" text-anchor="middle" class="s">世界模型把 1 条示教变成多条</text>
+  <text x="695" y="140" text-anchor="middle" class="s">（换场景、光照、物体）</text>
+  <rect x="590" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="695" y="170" text-anchor="middle" class="p">NVIDIA Cosmos 世界模型</text>
+  <rect x="850" y="70" width="230" height="118" rx="10" class="gpu"/>
+  <text x="965" y="98" text-anchor="middle" class="t">④ 策略训练</text>
+  <text x="965" y="122" text-anchor="middle" class="s">用数据教会模型做任务</text>
+  <text x="965" y="140" text-anchor="middle" class="s">（模仿学习或强化学习）</text>
+  <rect x="860" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="965" y="170" text-anchor="middle" class="p">NVIDIA GR00T · Isaac Lab</text>
+  <rect x="850" y="330" width="230" height="118" rx="10" class="gpu"/>
+  <text x="965" y="358" text-anchor="middle" class="t">⑤ 仿真评测</text>
+  <text x="965" y="382" text-anchor="middle" class="s">让模型在仿真环境里"考试"，</text>
+  <text x="965" y="400" text-anchor="middle" class="s">统计任务成功率</text>
+  <rect x="860" y="414" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="965" y="430" text-anchor="middle" class="p">NVIDIA Isaac Lab Arena</text>
+  <rect x="580" y="330" width="230" height="118" rx="10" class="real"/>
+  <text x="695" y="358" text-anchor="middle" class="t">⑥ 校验与门禁</text>
+  <text x="695" y="382" text-anchor="middle" class="s">核对成绩真实、对应的就是</text>
+  <text x="695" y="400" text-anchor="middle" class="s">这个模型，达标才放行</text>
+  <rect x="590" y="414" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="695" y="430" text-anchor="middle" class="p">平台内置的证据校验</text>
+  <rect x="310" y="330" width="230" height="118" rx="10" class="real"/>
+  <text x="425" y="358" text-anchor="middle" class="t">⑦ 模型注册</text>
+  <text x="425" y="382" text-anchor="middle" class="s">合格的模型登记版本，</text>
+  <text x="425" y="400" text-anchor="middle" class="s">可追溯、可回滚</text>
+  <rect x="320" y="414" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="425" y="430" text-anchor="middle" class="p">可接 Weights &amp; Biases</text>
+  <rect x="40" y="330" width="230" height="118" rx="10" class="out"/>
+  <text x="155" y="358" text-anchor="middle" class="t">⑧ 部署到机器人</text>
+  <text x="155" y="382" text-anchor="middle" class="s">模型上真机干活，</text>
+  <text x="155" y="400" text-anchor="middle" class="s">运行中产生新的数据</text>
+  <rect x="50" y="414" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="155" y="430" text-anchor="middle" class="p">机器人侧（推理服务已具备）</text>
+  <path class="ln" d="M270 129H308" marker-end="url(#a)"/>
+  <path class="ln" d="M310 389H272" marker-end="url(#a)"/>
+  <path class="ln" d="M540 129H578" marker-end="url(#a)"/>
+  <path class="ln" d="M580 389H542" marker-end="url(#a)"/>
+  <path class="ln" d="M810 129H848" marker-end="url(#a)"/>
+  <path class="ln" d="M850 389H812" marker-end="url(#a)"/>
+  <path class="ln" d="M965 188V328" marker-end="url(#a)"/>
+  <path class="ln" d="M155 330V190" marker-end="url(#a)"/>
+  <text x="560" y="252" text-anchor="middle" font-size="19" font-weight="700" fill="#0F172A">机器人干得越多 → 数据越多 → 模型越好 → 机器人能干的越多</text>
+  <text x="560" y="280" text-anchor="middle" class="s">每转一圈，真实数据只需要少量，其余靠合成数据和仿真放大</text>
+
+  <path d="M290 458V478H1080V458" stroke="#6366F1" stroke-width="1.5" fill="none"/>
+  <path d="M685 478V496" stroke="#6366F1" stroke-width="1.5" fill="none"/>
+  <rect x="40" y="498" width="1040" height="136" rx="12" fill="#FAFAFF" stroke="#C7D2FE"/>
+  <text x="60" y="526" class="h">本项目：支撑 ② 到 ⑦ 自动运转的平台底座（纯 Kubernetes，不绑定云厂商）</text>
+  <rect x="60" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="154" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">流水线编排</text>
+  <text x="154" y="580" text-anchor="middle" font-size="11.5" fill="#475569">自动串联、失败重试、可追溯</text>
+  <text x="154" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">Temporal</text>
+  <rect x="264" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="358" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">任务执行</text>
+  <text x="358" y="580" text-anchor="middle" font-size="11.5" fill="#475569">每步放到合适的 GPU 上跑</text>
+  <text x="358" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">Kubernetes Job / 服务</text>
+  <rect x="468" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="562" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">数据与模型存储</text>
+  <text x="562" y="580" text-anchor="middle" font-size="11.5" fill="#475569">数据集、模型、评测报告</text>
+  <text x="562" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">S3 兼容对象存储</text>
+  <rect x="672" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="766" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">模型注册</text>
+  <text x="766" y="580" text-anchor="middle" font-size="11.5" fill="#475569">只登记通过门禁的模型</text>
+  <text x="766" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">接口，可接 W&amp;B</text>
+  <rect x="876" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="970" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">多集群与边缘（可选）</text>
+  <text x="970" y="580" text-anchor="middle" font-size="11.5" fill="#475569">GPU 集群和边缘统一调度</text>
+  <text x="970" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">NVIDIA OSMO</text>
+  <rect x="700" y="26" width="16" height="12" rx="3" class="real"/><text x="722" y="37" class="p">CPU 上已是真实逻辑</text>
+  <rect x="850" y="26" width="16" height="12" rx="3" class="gpu"/><text x="872" y="37" class="p">需要 GPU（现用替身）</text>
+  <rect x="1005" y="26" width="16" height="12" rx="3" class="out"/><text x="1027" y="37" class="p">机器人侧</text>
+</svg>
