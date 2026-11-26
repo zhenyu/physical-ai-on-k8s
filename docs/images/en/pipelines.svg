@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 600" width="1100" height="600" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Segoe UI',sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+    <style>
+      .t{font-size:15px;font-weight:700;fill:#0F172A}
+      .s{font-size:12px;fill:#475569}
+      .h{font-size:16px;font-weight:700;fill:#0F172A}
+      .e{font-size:12px;fill:#334155}
+      .ln{stroke:#475569;stroke-width:1.6;fill:none}
+      .dl{stroke:#7C3AED;stroke-width:1.6;fill:none;stroke-dasharray:5 4}
+      .real{fill:#DCFCE7;stroke:#16A34A;stroke-width:1.5}
+      .gpu{fill:#FFEDD5;stroke:#F97316;stroke-width:1.5}
+      .svc{fill:#F3E8FF;stroke:#7C3AED;stroke-width:1.5;stroke-dasharray:6 4}
+      .wf{fill:#F1F5F9;stroke:#64748B;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1100" height="600" fill="#FFFFFF"/>
+
+  <!-- Flywheel -->
+  <rect x="20" y="20" width="1060" height="140" rx="12" fill="#FAFAFA" stroke="#E2E8F0"/>
+  <text x="40" y="50" class="h">FlywheelWorkflow</text>
+  <text x="200" y="50" class="e">real demos in, synthetic augmentation, then train, evaluate, register</text>
+
+  <rect x="50" y="72" width="170" height="64" rx="8" class="real"/>
+  <text x="135" y="99" text-anchor="middle" class="t">Ingest</text>
+  <text x="135" y="120" text-anchor="middle" class="s">teleop Zarr → LeRobot</text>
+  <path class="ln" d="M220 104H268" marker-end="url(#a)"/>
+  <rect x="270" y="72" width="170" height="64" rx="8" class="gpu"/>
+  <text x="355" y="99" text-anchor="middle" class="t">Generate</text>
+  <text x="355" y="120" text-anchor="middle" class="s">Cosmos augmentation</text>
+  <path class="ln" d="M440 104H488" marker-end="url(#a)"/>
+  <rect x="490" y="72" width="170" height="64" rx="8" class="real"/>
+  <text x="575" y="99" text-anchor="middle" class="t">Merge</text>
+  <text x="575" y="120" text-anchor="middle" class="s">real + synthetic → train set</text>
+  <path class="ln" d="M660 104H708" marker-end="url(#a)"/>
+  <rect x="710" y="72" width="340" height="64" rx="8" class="wf"/>
+  <text x="880" y="99" text-anchor="middle" class="t">TrainEvalWorkflow</text>
+  <text x="880" y="120" text-anchor="middle" class="s">child pipeline, expanded below</text>
+  <path d="M880 136V198" stroke="#64748B" stroke-width="1.6" stroke-dasharray="4 4" fill="none" marker-end="url(#a)"/>
+
+  <!-- TrainEval -->
+  <rect x="20" y="200" width="1060" height="270" rx="12" fill="#FAFAFA" stroke="#E2E8F0"/>
+  <text x="40" y="230" class="h">TrainEvalWorkflow</text>
+  <text x="210" y="230" class="e">Same graph as the upstream SageMaker Pipeline: train → evaluate → validate → gate → register</text>
+
+  <rect x="50" y="262" width="150" height="64" rx="8" class="gpu"/>
+  <text x="125" y="289" text-anchor="middle" class="t">Train</text>
+  <text x="125" y="310" text-anchor="middle" class="s">GR00T / Isaac Lab</text>
+  <path class="ln" d="M200 294H328" marker-end="url(#a)"/>
+  <text x="264" y="286" text-anchor="middle" class="e">checkpoint</text>
+  <rect x="330" y="262" width="150" height="64" rx="8" class="gpu"/>
+  <text x="405" y="289" text-anchor="middle" class="t">Eval</text>
+  <text x="405" y="310" text-anchor="middle" class="s">Isaac Lab Arena</text>
+  <path class="ln" d="M480 294H538" marker-end="url(#a)"/>
+  <rect x="540" y="262" width="150" height="64" rx="8" class="real"/>
+  <text x="615" y="289" text-anchor="middle" class="t">Validate</text>
+  <text x="615" y="310" text-anchor="middle" class="s">evidence check</text>
+  <path class="ln" d="M690 294H728" marker-end="url(#a)"/>
+
+  <path d="M790 254L852 294L790 334L728 294Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.5"/>
+  <text x="790" y="291" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">Gate</text>
+  <text x="790" y="309" text-anchor="middle" font-size="11" fill="#475569">≥ threshold</text>
+  <path class="ln" d="M852 294H908" marker-end="url(#a)"/>
+  <text x="880" y="286" text-anchor="middle" class="e">pass</text>
+  <rect x="910" y="262" width="150" height="64" rx="8" class="real"/>
+  <text x="985" y="289" text-anchor="middle" class="t">Register</text>
+  <text x="985" y="310" text-anchor="middle" class="s">version = model digest</text>
+
+  <path class="ln" d="M790 334V378" marker-end="url(#a)"/>
+  <text x="798" y="360" class="e">fail</text>
+  <rect x="725" y="380" width="130" height="34" rx="17" fill="#FEE2E2" stroke="#DC2626"/>
+  <text x="790" y="402" text-anchor="middle" font-size="13" fill="#991B1B">not registered</text>
+
+  <!-- optional policy server -->
+  <rect x="190" y="370" width="150" height="64" rx="8" class="svc"/>
+  <text x="265" y="397" text-anchor="middle" class="t">PolicyServer</text>
+  <text x="265" y="418" text-anchor="middle" class="s">inference (optional)</text>
+  <path class="dl" d="M125 326V402H188" marker-end="url(#a)"/>
+  <text x="133" y="394" class="e" fill="#6D28D9">loads</text>
+  <path class="dl" d="M340 402H405V328" marker-end="url(#a)"/>
+  <text x="413" y="380" class="e" fill="#6D28D9">called during</text>
+  <text x="413" y="396" class="e" fill="#6D28D9">eval (in-cluster URL)</text>
+  <text x="265" y="452" text-anchor="middle" font-size="11" fill="#6D28D9">stopped by the workflow when done (also on failure or cancel)</text>
+
+  <!-- variants -->
+  <text x="40" y="500" class="h">One TrainEvalWorkflow, two ways to train</text>
+  <text x="40" y="526" class="e">Imitation learning: Train = GR00T fine-tune, Eval = Isaac Lab Arena</text>
+  <text x="540" y="526" class="e">Reinforcement learning: Train = Isaac Lab RL, Eval = policy rollout</text>
+
+  <!-- legend -->
+  <rect x="40" y="552" width="22" height="16" rx="3" class="real"/>
+  <text x="70" y="565" class="e">CPU step</text>
+  <rect x="160" y="552" width="22" height="16" rx="3" class="gpu"/>
+  <text x="190" y="565" class="e">GPU step</text>
+  <rect x="280" y="552" width="22" height="16" rx="3" class="svc"/>
+  <text x="310" y="565" class="e">Service</text>
+  <rect x="400" y="552" width="22" height="16" rx="3" class="wf"/>
+  <text x="430" y="565" class="e">Child pipeline</text>
+</svg>

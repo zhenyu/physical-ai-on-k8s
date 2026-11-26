@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" width="1000" height="420" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Segoe UI',sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#059669"/>
+    </marker>
+    <style>
+      .t{font-size:14px;font-weight:700;fill:#0F172A}
+      .s{font-size:12px;fill:#475569}
+      .h{font-size:16px;font-weight:700;fill:#0F172A}
+      .e{font-size:12px;fill:#334155}
+      .ln{stroke:#475569;stroke-width:1.6;fill:none}
+      .ctl{fill:#EEF2FF;stroke:#6366F1;stroke-width:1.5}
+      .run{fill:#FFEDD5;stroke:#F97316;stroke-width:1.5}
+      .dat{fill:#F1F5F9;stroke:#64748B;stroke-width:1.5}
+      .osmo{fill:#DCFCE7;stroke:#16A34A;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1000" height="420" fill="#FFFFFF"/>
+
+  <!-- single cluster -->
+  <text x="40" y="34" class="h">Data center (Kubernetes executor)</text>
+  <rect x="30" y="50" width="290" height="340" rx="12" fill="#FAFAFA" stroke="#CBD5E1"/>
+  <text x="48" y="74" class="e" font-weight="700">K8s cluster</text>
+  <rect x="55" y="88" width="240" height="56" rx="8" class="ctl"/>
+  <text x="175" y="112" text-anchor="middle" class="t">Temporal + pipeline worker</text>
+  <text x="175" y="131" text-anchor="middle" class="s">KubernetesExecutor</text>
+  <path class="ln" d="M175 144V184" marker-end="url(#a)"/>
+  <text x="183" y="168" class="e">Job / Deployment</text>
+  <rect x="55" y="186" width="240" height="56" rx="8" class="run"/>
+  <text x="175" y="210" text-anchor="middle" class="t">Task pods (GPU nodes)</text>
+  <text x="175" y="229" text-anchor="middle" class="s">train · generate · evaluate · serve</text>
+  <path class="ln" d="M175 242V282" marker-start="url(#a)" marker-end="url(#a)"/>
+  <rect x="55" y="284" width="240" height="56" rx="8" class="dat"/>
+  <text x="175" y="308" text-anchor="middle" class="t">S3-compatible object storage</text>
+  <text x="175" y="327" text-anchor="middle" class="s">in-cluster or external</text>
+  <text x="175" y="372" text-anchor="middle" class="e">queues, quotas, multi-cluster build on this</text>
+
+  <!-- multi cluster -->
+  <text x="370" y="34" class="h">Edge devices (OSMO executor)</text>
+  <rect x="360" y="50" width="270" height="340" rx="12" fill="#FAFAFA" stroke="#CBD5E1"/>
+  <text x="378" y="74" class="e" font-weight="700">Data center</text>
+  <rect x="380" y="88" width="230" height="56" rx="8" class="ctl"/>
+  <text x="495" y="112" text-anchor="middle" class="t">Temporal + pipeline worker</text>
+  <text x="495" y="131" text-anchor="middle" class="s">OsmoExecutor</text>
+  <path class="ln" d="M495 144V184" marker-end="url(#a)"/>
+  <text x="503" y="168" class="e">submit / cancel</text>
+  <rect x="380" y="186" width="230" height="56" rx="8" class="osmo"/>
+  <text x="495" y="210" text-anchor="middle" class="t">OSMO control plane</text>
+  <text x="495" y="229" text-anchor="middle" class="s">edge registration · task dispatch</text>
+  <rect x="380" y="284" width="230" height="56" rx="8" class="dat"/>
+  <text x="495" y="308" text-anchor="middle" class="t">S3-compatible object storage</text>
+  <text x="495" y="327" text-anchor="middle" class="s">read/written directly by edge pods</text>
+
+  <!-- compute clusters -->
+  <rect x="720" y="56" width="250" height="82" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="845" y="80" text-anchor="middle" class="t">Lab RTX workstation</text>
+  <rect x="738" y="92" width="214" height="34" rx="6" class="run"/>
+  <text x="845" y="114" text-anchor="middle" class="s">backend-operator · task pods</text>
+
+  <rect x="720" y="168" width="250" height="82" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="845" y="192" text-anchor="middle" class="t">Factory edge node</text>
+  <rect x="738" y="204" width="214" height="34" rx="6" class="run"/>
+  <text x="845" y="226" text-anchor="middle" class="s">backend-operator · task pods</text>
+
+  <rect x="720" y="296" width="250" height="82" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="845" y="320" text-anchor="middle" class="t">Robot (Jetson)</text>
+  <rect x="738" y="332" width="214" height="34" rx="6" class="run"/>
+  <text x="845" y="354" text-anchor="middle" class="s">backend-operator · task pods</text>
+
+  <!-- NAT wall -->
+  <path d="M690 50V392" stroke="#DC2626" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="684" y="404" text-anchor="middle" font-size="11" fill="#B91C1C">NAT / firewall</text>
+
+  <!-- dial-out connections -->
+  <path d="M720 97C670 97 660 205 612 210" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#g)"/>
+  <path d="M720 209C680 209 660 214 612 214" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#g)"/>
+  <path d="M720 337C670 337 660 225 612 220" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#g)"/>
+  <text x="845" y="157" text-anchor="middle" font-size="12" fill="#047857">↖ edge dials out to control plane (WebSocket)</text>
+  <text x="845" y="410" text-anchor="middle" class="e">no inbound ports opened at the edge</text>
+</svg>

@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 650" width="1120" height="650" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Segoe UI',sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker>
+    <style>
+      .t{font-size:16px;font-weight:700;fill:#0F172A}
+      .s{font-size:12.5px;fill:#475569}
+      .p{font-size:11.5px;fill:#1E293B}
+      .h{font-size:16px;font-weight:700;fill:#0F172A}
+      .ln{stroke:#475569;stroke-width:2;fill:none}
+      .real{fill:#DCFCE7;stroke:#16A34A;stroke-width:1.5}
+      .gpu{fill:#FFEDD5;stroke:#F97316;stroke-width:1.5}
+      .out{fill:#FFFFFF;stroke:#94A3B8;stroke-width:1.5;stroke-dasharray:6 4}
+      .base{fill:#EEF2FF;stroke:#6366F1;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1120" height="650" fill="#FFFFFF"/>
+  <text x="40" y="40" class="h">Physical AI flywheel: how robots get better with use</text>
+  <rect x="40" y="70" width="230" height="118" rx="10" class="out"/>
+  <text x="155" y="98" text-anchor="middle" class="t">① Collect demonstrations</text>
+  <text x="155" y="122" text-anchor="middle" class="s">People teleoperate the robot</text>
+  <text x="155" y="140" text-anchor="middle" class="s">and record it (scarce, costly)</text>
+  <rect x="50" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="155" y="170" text-anchor="middle" class="p">On the robot</text>
+  <rect x="310" y="70" width="230" height="118" rx="10" class="real"/>
+  <text x="425" y="98" text-anchor="middle" class="t">② Ingest data</text>
+  <text x="425" y="122" text-anchor="middle" class="s">Convert raw recordings into</text>
+  <text x="425" y="140" text-anchor="middle" class="s">one training data format</text>
+  <rect x="320" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="425" y="170" text-anchor="middle" class="p">LeRobot dataset format</text>
+  <rect x="580" y="70" width="230" height="118" rx="10" class="gpu"/>
+  <text x="695" y="98" text-anchor="middle" class="t">③ Generate synthetic data</text>
+  <text x="695" y="122" text-anchor="middle" class="s">A world model turns one demo into</text>
+  <text x="695" y="140" text-anchor="middle" class="s">many (new scenes, lighting)</text>
+  <rect x="590" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="695" y="170" text-anchor="middle" class="p">NVIDIA Cosmos · Isaac Sim</text>
+  <rect x="850" y="70" width="230" height="118" rx="10" class="gpu"/>
+  <text x="965" y="98" text-anchor="middle" class="t">④ Train the policy</text>
+  <text x="965" y="122" text-anchor="middle" class="s">Teach the model the task</text>
+  <text x="965" y="140" text-anchor="middle" class="s">(imitation or reinforcement)</text>
+  <rect x="860" y="154" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="965" y="170" text-anchor="middle" class="p">GR00T · DreamZero · Isaac Lab</text>
+  <rect x="850" y="330" width="230" height="118" rx="10" class="gpu"/>
+  <text x="965" y="358" text-anchor="middle" class="t">⑤ Evaluate in simulation</text>
+  <text x="965" y="382" text-anchor="middle" class="s">Test the model in simulation</text>
+  <text x="965" y="400" text-anchor="middle" class="s">and measure task success rate</text>
+  <rect x="860" y="414" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="965" y="430" text-anchor="middle" class="p">NVIDIA Isaac Lab Arena</text>
+  <rect x="580" y="330" width="230" height="118" rx="10" class="real"/>
+  <text x="695" y="358" text-anchor="middle" class="t">⑥ Validate and gate</text>
+  <text x="695" y="382" text-anchor="middle" class="s">Check the score is genuine and</text>
+  <text x="695" y="400" text-anchor="middle" class="s">for this model; pass only if met</text>
+  <rect x="590" y="414" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="695" y="430" text-anchor="middle" class="p">Built-in evidence checks</text>
+  <rect x="310" y="330" width="230" height="118" rx="10" class="real"/>
+  <text x="425" y="358" text-anchor="middle" class="t">⑦ Register the model</text>
+  <text x="425" y="382" text-anchor="middle" class="s">Version each passing model:</text>
+  <text x="425" y="400" text-anchor="middle" class="s">traceable, can roll back</text>
+  <rect x="320" y="414" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="425" y="430" text-anchor="middle" class="p">e.g. Weights &amp; Biases</text>
+  <rect x="40" y="330" width="230" height="118" rx="10" class="out"/>
+  <text x="155" y="358" text-anchor="middle" class="t">⑧ Deploy to robots</text>
+  <text x="155" y="382" text-anchor="middle" class="s">Export and ship to the robot;</text>
+  <text x="155" y="400" text-anchor="middle" class="s">operation yields new data</text>
+  <rect x="50" y="414" width="210" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#CBD5E1"/>
+  <text x="155" y="430" text-anchor="middle" class="p">Jetson · edge clusters</text>
+  <path class="ln" d="M270 129H308" marker-end="url(#a)"/>
+  <path class="ln" d="M310 389H272" marker-end="url(#a)"/>
+  <path class="ln" d="M540 129H578" marker-end="url(#a)"/>
+  <path class="ln" d="M580 389H542" marker-end="url(#a)"/>
+  <path class="ln" d="M810 129H848" marker-end="url(#a)"/>
+  <path class="ln" d="M850 389H812" marker-end="url(#a)"/>
+  <path class="ln" d="M965 188V328" marker-end="url(#a)"/>
+  <path class="ln" d="M155 330V190" marker-end="url(#a)"/>
+  <text x="560" y="252" text-anchor="middle" font-size="19" font-weight="700" fill="#0F172A">More robot work → more data → better models → more capable robots</text>
+  <text x="560" y="280" text-anchor="middle" class="s">Each turn needs only a little real data; synthetic data and simulation amplify it</text>
+
+  <path d="M290 458V478H1080V458" stroke="#6366F1" stroke-width="1.5" fill="none"/>
+  <path d="M685 478V496" stroke="#6366F1" stroke-width="1.5" fill="none"/>
+  <rect x="40" y="498" width="1040" height="136" rx="12" fill="#FAFAFF" stroke="#C7D2FE"/>
+  <text x="60" y="526" class="h">This project: the platform that keeps the flywheel turning (plain Kubernetes, no cloud lock-in)</text>
+  <rect x="60" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="154" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">Pipeline orchestration</text>
+  <text x="154" y="580" text-anchor="middle" font-size="11.5" fill="#475569">chaining, retries, history</text>
+  <text x="154" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">Temporal</text>
+  <rect x="264" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="358" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">Task execution</text>
+  <text x="358" y="580" text-anchor="middle" font-size="11.5" fill="#475569">each step on the right GPU</text>
+  <text x="358" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">K8s Jobs / Services</text>
+  <rect x="468" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="562" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">Data and model storage</text>
+  <text x="562" y="580" text-anchor="middle" font-size="11.5" fill="#475569">datasets, models, reports</text>
+  <text x="562" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">S3-compatible storage</text>
+  <rect x="672" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="766" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">Model registry</text>
+  <text x="766" y="580" text-anchor="middle" font-size="11.5" fill="#475569">only models that pass the gate</text>
+  <text x="766" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">interface, e.g. W&amp;B</text>
+  <rect x="876" y="540" width="188" height="82" rx="8" class="base"/>
+  <text x="970" y="561" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">Edge access</text>
+  <text x="970" y="580" text-anchor="middle" font-size="11.5" fill="#475569">devices dial out to join</text>
+  <text x="970" y="607" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4338CA">NVIDIA OSMO</text>
+  <rect x="800" y="26" width="16" height="12" rx="3" class="real"/><text x="822" y="37" class="p">CPU step</text>
+  <rect x="900" y="26" width="16" height="12" rx="3" class="gpu"/><text x="922" y="37" class="p">GPU step</text>
+  <rect x="1005" y="26" width="16" height="12" rx="3" class="out"/><text x="1027" y="37" class="p">On the robot</text>
+</svg>
