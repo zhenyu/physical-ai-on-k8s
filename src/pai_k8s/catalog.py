@@ -21,6 +21,9 @@ class WorkloadProfile:
     tolerations: list[dict[str, Any]] = field(default_factory=list)
     shm_size: str | None = None
     env: dict[str, str] = field(default_factory=dict)
+    kind: str = "job"  # job | service
+    port: int | None = None
+    health_path: str = "/"
 
     @property
     def gpus(self) -> int:
@@ -52,6 +55,13 @@ class Catalog:
             raise KeyError(f"workload {workload!r} has no profile {profile!r} (and no default); "
                            f"known: {sorted(profiles)}")
         p = profiles[name]
+        w = self._workloads[workload]
+        kind = p.get("kind", w.get("kind", "job"))
+        if kind not in ("job", "service"):
+            raise ValueError(f"workload {workload!r}: kind must be job or service, not {kind!r}")
+        port = p.get("port", w.get("port"))
+        if kind == "service" and not port:
+            raise ValueError(f"service workload {workload!r} needs a port")
         return WorkloadProfile(
             workload=workload,
             profile=name,
@@ -62,6 +72,9 @@ class Catalog:
             tolerations=list(p.get("tolerations", [])),
             shm_size=p.get("shm_size"),
             env={k: str(v) for k, v in p.get("env", {}).items()},
+            kind=kind,
+            port=int(port) if port else None,
+            health_path=p.get("health_path", w.get("health_path", "/")),
         )
 
 

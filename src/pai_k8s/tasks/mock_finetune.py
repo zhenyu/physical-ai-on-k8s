@@ -1,6 +1,8 @@
 """CPU stand-in for GR00T fine-tuning.
 
-Reads a LeRobot-v2-shaped dataset from channel "training" (meta/info.json + episode files),
+Reads a LeRobot v2 dataset from channel "training" (meta/info.json, and either
+meta/episodes.jsonl + parquet episodes as written by ingest/merge, or the small
+JSON-episode demo dataset),
 "trains" for max_steps, and writes a checkpoint plus metrics to SM_MODEL_DIR, like the
 real train_entrypoint.py does. Policy quality grows with steps and episodes so the
 evaluation and the gate downstream have something real to decide on.
@@ -22,16 +24,27 @@ def main() -> None:
     if not info_path.exists():
         fail(f"not a LeRobot v2 dataset: {info_path} missing")
     info = json.loads(info_path.read_text())
-    episodes = sorted((data / "data").rglob("episode_*.json"))
-    if not episodes:
-        fail(f"no episode files under {data / 'data'}")
+    episodes_meta = data / "meta" / "episodes.jsonl"
+    if episodes_meta.exists():
+        rows = [json.loads(x) for x in episodes_meta.read_text().splitlines() if x.strip()]
+        real = sum(1 for r in rows if not r.get("synthetic"))
+        synthetic = len(rows) - real
+        if not list((data / "data").rglob("episode_*.parquet")):
+            fail(f"no parquet episodes under {data / 'data'}")
+    else:
+        real, synthetic = len(list((data / "data").rglob("episode_*.json"))), 0
+    if real + synthetic == 0:
+        fail(f"no episodes under {data / 'data'}")
+    # Synthetic demonstrations help, but less than real ones.
+    effective = real + 0.5 * synthetic
 
     max_steps = int(hp("max_steps", "200"))
     lr = float(hp("learning_rate", "1e-4"))
     seed = int(hp("seed", "0"))
     step_sleep = float(hp("step_sleep_seconds", "0.01"))
     base_model = hp("base_model", "nvidia/GR00T-N1.6-3B")
-    print(f"mock fine-tune: base={base_model} episodes={len(episodes)} steps={max_steps} lr={lr}", flush=True)
+    print(f"mock fine-tune: base={base_model} episodes={real} real + {synthetic} synthetic "
+          f"steps={max_steps} lr={lr}", flush=True)
 
     rng = random.Random(seed)
     losses = []
@@ -43,7 +56,7 @@ def main() -> None:
         time.sleep(step_sleep)
 
     # More steps and more demonstrations -> a better policy, saturating.
-    quality = 0.95 * (1 - math.exp(-max_steps / 300)) * (len(episodes) / (len(episodes) + 4))
+    quality = 0.95 * (1 - math.exp(-max_steps / 300)) * (effective / (effective + 4))
     ckpt = model_dir / "checkpoint"
     ckpt.mkdir(parents=True, exist_ok=True)
     (ckpt / "config.json").write_text(json.dumps(
@@ -52,7 +65,8 @@ def main() -> None:
     (ckpt / "weights.json").write_text(json.dumps(
         {"policy_quality": round(quality, 6), "params": [round(rng.gauss(0, 1), 6) for _ in range(64)]}))
     (model_dir / "training_metadata.json").write_text(json.dumps(
-        {"dataset_episodes": len(episodes), "dataset_info": info, "max_steps": max_steps,
+        {"dataset_episodes": real + synthetic, "real_episodes": real, "synthetic_episodes": synthetic,
+         "dataset_info": info, "max_steps": max_steps,
          "learning_rate": lr, "seed": seed}, indent=2))
     (model_dir / "metrics.json").write_text(json.dumps(
         {"final_loss": losses[-1], "steps": max_steps, "loss_curve": losses[:: max(1, max_steps // 50)]}))

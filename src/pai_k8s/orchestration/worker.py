@@ -14,7 +14,7 @@ from pai_k8s.catalog import load_catalog
 from pai_k8s.config import Settings
 from pai_k8s.executors.base import Executor
 from pai_k8s.orchestration.activities import PipelineActivities
-from pai_k8s.orchestration.workflows import TrainEvalWorkflow
+from pai_k8s.orchestration.workflows import FlywheelWorkflow, TrainEvalWorkflow
 from pai_k8s.registry import ModelRegistry, get_registry
 
 
@@ -54,8 +54,8 @@ def build_worker(client: Client, settings: Settings, executor: Executor, registr
     return Worker(
         client,
         task_queue=settings.task_queue,
-        workflows=[TrainEvalWorkflow],
-        activities=[acts.run_task, acts.register_model],
+        workflows=[TrainEvalWorkflow, FlywheelWorkflow],
+        activities=[acts.run_task, acts.start_service, acts.stop_service, acts.register_model],
         activity_executor=pool,
         max_concurrent_activities=settings.max_concurrent_tasks,
         # On shutdown, running tasks get this long, then see is_worker_shutdown() and hand

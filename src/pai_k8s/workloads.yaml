@@ -6,6 +6,10 @@
 #             they have NOT been run on Kubernetes from this repo yet (no GPUs).
 #   default   used when the requested profile is absent (CPU-only steps).
 #
+# kind: job (default) runs to completion and returns outputs; service runs until stopped
+# and is reached over HTTP at `port`, ready when `health_path` returns 200.
+# GPU interfaces (contracts, images still to build, sizes): docs/gpu-workloads.md.
+#
 # Placeholders: {runtime_image} and {registry} are filled from the top-level keys.
 # Override the whole file with PAI_CATALOG=/path/to/workloads.yaml.
 
@@ -111,3 +115,135 @@ workloads:
         resources:
           requests: {cpu: 250m, memory: 256Mi}
           limits: {cpu: "1", memory: 1Gi}
+
+  # ---- data ------------------------------------------------------------------------
+  ingest:
+    description: Raw Zarr teleop episodes (channel "raw", dirs or zips) -> LeRobot v2. Real, CPU.
+    profiles:
+      default:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.ingest_zarr]
+        resources:
+          requests: {cpu: "1", memory: 1Gi, ephemeral-storage: 10Gi}
+          limits: {cpu: "2", memory: 4Gi}
+
+  generate:
+    description: Synthetic episodes from seed demonstrations (channel "seed"), Cosmos Transfer style.
+    profiles:
+      cpu-mock:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.mock_generate]
+        resources:
+          requests: {cpu: 250m, memory: 512Mi}
+          limits: {cpu: "1", memory: 2Gi}
+      gpu:
+        # NOT IMPLEMENTED YET (no GPU to test against): a CPU client that sends every episode
+        # video to cosmos-server's async /v1/videos API and writes the restyled videos into a
+        # LeRobot dataset. Contract: docs/gpu-workloads.md#generate. The GPU lives in
+        # cosmos-server, so this job itself is small.
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.cosmos_transfer_client]
+        resources:
+          requests: {cpu: "1", memory: 2Gi, ephemeral-storage: 20Gi}
+          limits: {cpu: "2", memory: 4Gi}
+
+  cosmos-server:
+    description: Cosmos 3 world-model server (vLLM-Omni, OpenAI-style /v1/videos). GPU only.
+    kind: service
+    port: 8000
+    health_path: /v1/models
+    profiles:
+      gpu:
+        # cosmos-on-aws/cosmos3-job.yaml upstream (validated). Nano: 1 GPU >= 48 GB, needs
+        # --vae-use-tiling on one GPU, ~33 GB weights, ~10-12 min per 189-frame 720p clip.
+        # Super: 8x H100 80GB, ~126 GB weights, 2-8 min per clip. Needs HF_TOKEN.
+        image: vllm/vllm-omni:cosmos3
+        command: [vllm, serve, nvidia/Cosmos3-Nano, --omni, --vae-use-tiling, --host, 0.0.0.0, --port, "8000"]
+        env: {HF_HOME: /opt/ml/output/data/hf-cache}
+        resources:
+          requests: {cpu: "14", memory: 100Gi, nvidia.com/gpu: "1", ephemeral-storage: 200Gi}
+          limits: {memory: 120Gi, nvidia.com/gpu: "1"}
+        node_selector: {nvidia.com/gpu.product: NVIDIA-L40S}
+        tolerations:
+          - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+        shm_size: 64Gi
+
+  merge:
+    description: Merge LeRobot v2 datasets (every input channel) into one. Real, CPU.
+    profiles:
+      default:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.merge_datasets]
+        resources:
+          requests: {cpu: 500m, memory: 1Gi, ephemeral-storage: 10Gi}
+          limits: {cpu: "2", memory: 4Gi}
+
+  # ---- serving -----------------------------------------------------------------------
+  policy-server:
+    description: Policy inference service for a checkpoint (channel "model"); /ping + /invocations.
+    kind: service
+    port: 8080
+    health_path: /ping
+    profiles:
+      cpu-mock:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.mock_policy_server]
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: 500m, memory: 512Mi}
+      gpu:
+        # containers/gr00t-inference upstream (Flask, port 8080, GET /ping, POST /invocations).
+        # It loads /opt/ml/model, so copy the staged checkpoint there first. 1 GPU >= 24 GB.
+        image: "{registry}/gr00t-inference:n16"
+        command: [/bin/sh, -c, "cp -r /opt/ml/input/data/model/. /opt/ml/model/ && exec python /opt/ml/code/serve.py"]
+        resources:
+          requests: {cpu: "4", memory: 32Gi, nvidia.com/gpu: "1"}
+          limits: {memory: 48Gi, nvidia.com/gpu: "1"}
+        tolerations:
+          - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+
+  # ---- reinforcement learning ----------------------------------------------------------
+  rl-train:
+    description: RL policy training. cpu-mock learns cart-pole; gpu runs Isaac Lab (rsl_rl).
+    profiles:
+      cpu-mock:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.rl_train]
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}
+      gpu:
+        # containers/isaac-lab upstream; sm-train-entrypoint.sh already reads
+        # /opt/ml/input/config/hyperparameters.json (task, num_envs, max_iterations, framework)
+        # and writes /opt/ml/model. Validated: 1x L40S (g6e.4xlarge), G1 velocity, 15-30 min.
+        image: "{registry}/isaac-lab-training:3.0.0-beta2-g1"
+        command: [/opt/ml/code/sm-train-entrypoint.sh]
+        env: {ACCEPT_EULA: "Y", PRIVACY_CONSENT: "Y", OMNI_ENV_PRIVACY_CONSENT: "Y"}
+        resources:
+          requests: {cpu: "14", memory: 100Gi, nvidia.com/gpu: "1", ephemeral-storage: 100Gi}
+          limits: {memory: 120Gi, nvidia.com/gpu: "1"}
+        node_selector: {nvidia.com/gpu.product: NVIDIA-L40S}
+        tolerations:
+          - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+        shm_size: 32Gi
+
+  rl-eval:
+    description: Roll out an RL policy (channel "model"); Arena-schema metrics for validate.
+    profiles:
+      cpu-mock:
+        image: "{runtime_image}"
+        command: [python, -m, pai_k8s.tasks.rl_eval]
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}
+      gpu:
+        # Isaac Lab play + metrics writer (to build, see docs/gpu-workloads.md). RTX GPU.
+        image: "{registry}/isaac-lab-eval:dev"
+        command: [python, /opt/ml/code/eval_policy.py]
+        env: {ACCEPT_EULA: "Y", PRIVACY_CONSENT: "Y", OMNI_ENV_PRIVACY_CONSENT: "Y"}
+        resources:
+          requests: {cpu: "14", memory: 100Gi, nvidia.com/gpu: "1"}
+          limits: {memory: 120Gi, nvidia.com/gpu: "1"}
+        node_selector: {nvidia.com/gpu.product: NVIDIA-L40S}
+        tolerations:
+          - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}

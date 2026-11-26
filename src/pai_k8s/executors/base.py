@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import Protocol
 
 from pai_k8s import contract, storage
-from pai_k8s.models import TaskResult, TaskSpec
+from pai_k8s.models import ServiceEndpoint, TaskResult, TaskSpec
 
 Heartbeat = Callable[[str], None]
 
@@ -35,6 +35,19 @@ class Executor(Protocol):
     def abort(self, spec: TaskSpec) -> None:
         """Release whatever the task holds (delete the Job). Idempotent."""
         ...
+
+    def start_service(self, spec: TaskSpec, heartbeat: Heartbeat) -> ServiceEndpoint:
+        """Start a `kind: service` workload with spec's inputs; return once it is healthy.
+        Must adopt an already running service for the same (run, step)."""
+        ...
+
+    def stop_service(self, spec: TaskSpec) -> None:
+        """Stop the service started for (run, step). Idempotent."""
+        ...
+
+
+class ServicesUnsupported(Exception):
+    """The executor cannot run long-running services."""
 
 
 def model_uri(spec: TaskSpec) -> str:

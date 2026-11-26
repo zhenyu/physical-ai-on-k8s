@@ -78,3 +78,60 @@ def test_rendered_yaml_quotes_yaml11_booleans():
     text = dump_k8s_yaml(job)
     assert "value: Y\n" not in text and 'value: "Y"' in text
     assert yaml.safe_load(text) == job
+
+
+def test_service_workload_becomes_deployment_and_service():
+    from pai_k8s.executors.kubernetes import build_service, service_name
+
+    catalog = load_catalog()
+    spec = TaskSpec(run_id="run-1", step="policy-server", workload="policy-server", output_uri="s3://b/x",
+                    inputs={"model": "s3://b/ckpt"})
+    deployment, service = build_service(spec, catalog.profile("policy-server", "cpu-mock"),
+                                        catalog.runtime_image, KubernetesSettings(namespace="pai"))
+    name = service_name(spec)
+    assert deployment["kind"] == "Deployment" and service["kind"] == "Service"
+    assert deployment["metadata"]["name"] == service["metadata"]["name"] == name and len(name) <= 63
+    pod = deployment["spec"]["template"]["spec"]
+    assert pod["restartPolicy"] == "Always"
+    assert [c["name"] for c in pod["initContainers"]] == ["stage-in"]
+    assert [c["name"] for c in pod["containers"]] == ["main"]  # no stage-out for services
+    main = pod["containers"][0]
+    assert main["command"] == ["python", "-m", "pai_k8s.tasks.mock_policy_server"]  # not exit-code wrapped
+    assert main["readinessProbe"]["httpGet"] == {"path": "/ping", "port": 8080}
+    env = {e["name"]: e["value"] for e in main["env"]}
+    assert env["PAI_SERVICE_PORT"] == "8080" and env["SM_CHANNEL_MODEL"] == "/opt/ml/input/data/model"
+    selector = deployment["spec"]["selector"]["matchLabels"]
+    assert service["spec"]["selector"] == selector
+    assert selector.items() <= deployment["spec"]["template"]["metadata"]["labels"].items()
+
+
+def test_job_builder_refuses_services():
+    import pytest
+
+    from pai_k8s.executors.base import TaskFailed
+    from pai_k8s.executors.kubernetes import KubernetesExecutor
+
+    ex = KubernetesExecutor.__new__(KubernetesExecutor)
+    ex.catalog, ex.settings = load_catalog(), KubernetesSettings()
+    with pytest.raises(TaskFailed, match="not a job"):
+        ex.manifest(TaskSpec(run_id="r", step="s", workload="policy-server", output_uri="s3://b/x"))
+
+
+def test_every_volume_mount_references_a_volume():
+    """The API server rejects pods that mount undeclared volumes (found the hard way)."""
+    from pai_k8s.executors.kubernetes import build_service
+
+    catalog = load_catalog()
+    for workload in catalog.workloads():
+        for profile_name in catalog.profiles(workload):
+            profile = catalog.profile(workload, profile_name)
+            spec = TaskSpec(run_id="r", step=workload, workload=workload, output_uri="s3://b/x",
+                            inputs={"model": "s3://b/m"})
+            if profile.kind == "service":
+                pod = build_service(spec, profile, catalog.runtime_image, KubernetesSettings())[0]["spec"]["template"]["spec"]
+            else:
+                pod = build_job(spec, profile, catalog.runtime_image, KubernetesSettings())["spec"]["template"]["spec"]
+            volumes = {v["name"] for v in pod["volumes"]}
+            for c in pod.get("initContainers", []) + pod["containers"]:
+                missing = {m["name"] for m in c.get("volumeMounts", [])} - volumes
+                assert not missing, f"{workload}/{profile_name} container {c['name']} mounts {missing}"

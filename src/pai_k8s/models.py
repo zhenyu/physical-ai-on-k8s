@@ -32,3 +32,15 @@ class TaskResult:
     output_uri: str
     model_uri: str
     metrics: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class ServiceEndpoint:
+    """A running service workload (e.g. a policy server) and where to reach it."""
+
+    run_id: str
+    step: str
+    workload: str
+    backend: str
+    handle: str
+    url: str

@@ -1,9 +1,13 @@
 """pai: developer CLI.
 
   pai demo-dataset --out URI           write a small LeRobot-v2-shaped dataset
-  pai local-run                        whole pipeline on this machine: embedded Temporal
+  pai upload-raw --zip Z --out URI     upload the first N raw Zarr episodes from a zip
+  pai local-run [--pipeline P]         a pipeline on this machine: embedded Temporal
                                        dev server + local process executor, no cluster
-  pai run --dataset URI ...            start the pipeline on a running Temporal + worker
+  pai run --pipeline P ...             start a pipeline on a running Temporal + worker
+
+Pipelines: train-eval (default; --dataset), flywheel (--raw: ingest, generate, merge,
+train-eval), rl (RL train + eval, no dataset).
   pai wait RUN_ID                      wait for a run and print its result
   pai render-job --workload W          print the Kubernetes Job a task would create
 """
@@ -49,34 +53,70 @@ def cmd_demo_dataset(args) -> None:
     print(f"wrote {n} files to {args.out}")
 
 
-def _request(args):
+def _train_eval(args, dataset_uri: str):
     from pai_k8s.orchestration.workflows import TrainEvalRequest
 
+    eval_hps = {"task_name": args.task, "num_episodes": str(args.episodes)}
+    if args.sabotage_rate:
+        eval_hps["report_success_rate"] = args.sabotage_rate
+    common = dict(artifact_root=args.artifact_root, profile=args.profile, success_threshold=args.threshold,
+                  step_timeout_seconds=args.step_timeout, eval_hyperparameters=eval_hps,
+                  validate_hyperparameters={"min_episodes": str(args.episodes)})
+    if args.pipeline == "rl":
+        eval_hps["task_name"] = args.task if args.task != "pick_and_place_ur3" else "CartPole-Balance-v0"
+        return TrainEvalRequest(
+            model_name=args.model_name or "cartpole-policy", dataset_uri="",
+            finetune_workload="rl-train", eval_workload="rl-eval",
+            finetune_hyperparameters={"task": eval_hps["task_name"], "num_envs": str(args.num_envs),
+                                      "max_iterations": str(args.iterations)}, **common)
     return TrainEvalRequest(
-        model_name=args.model_name,
-        dataset_uri=args.dataset,
-        artifact_root=args.artifact_root,
-        profile=args.profile,
-        finetune_hyperparameters={"max_steps": str(args.max_steps), "step_sleep_seconds": "0.005"},
-        eval_hyperparameters={"task_name": args.task, "num_episodes": str(args.episodes),
-                              **({"report_success_rate": args.sabotage_rate} if args.sabotage_rate else {})},
-        validate_hyperparameters={"min_episodes": str(args.episodes)},
-        success_threshold=args.threshold,
-        step_timeout_seconds=args.step_timeout,
-    )
+        model_name=args.model_name or ("gr00t-ur3" if args.pipeline == "flywheel" else "gr00t-demo"),
+        dataset_uri=dataset_uri, serve_policy=args.serve_policy,
+        finetune_hyperparameters={"max_steps": str(args.max_steps), "step_sleep_seconds": "0.005"}, **common)
 
 
-async def _execute(client, request, task_queue: str, workflow_id: str, wait: bool = True):
-    from pai_k8s.orchestration.workflows import TrainEvalResult, TrainEvalWorkflow
+def _workflow(args):
+    """(workflow run method, request) for args.pipeline."""
+    from pai_k8s.orchestration.workflows import FlywheelRequest, FlywheelWorkflow, TrainEvalWorkflow
 
-    handle = await client.start_workflow(TrainEvalWorkflow.run, request, id=workflow_id, task_queue=task_queue,
-                                         result_type=TrainEvalResult)
-    print(f"started workflow {workflow_id}", file=sys.stderr)
+    if args.pipeline == "flywheel":
+        if not args.raw:
+            raise SystemExit("the flywheel pipeline needs --raw (raw Zarr episodes) or, locally, --raw-zip")
+        req = FlywheelRequest(raw_uri=args.raw, train=_train_eval(args, ""),
+                              ingest_hyperparameters={"max_episodes": str(args.max_episodes)},
+                              synthetic_variants=args.synthetic_variants)
+        return FlywheelWorkflow.run, req
+    if args.pipeline == "train-eval" and not args.dataset:
+        raise SystemExit("the train-eval pipeline needs --dataset")
+    return TrainEvalWorkflow.run, _train_eval(args, args.dataset or "")
+
+
+async def _execute(client, args, task_queue: str, workflow_id: str, wait: bool = True):
+    run, request = _workflow(args)
+    handle = await client.start_workflow(run, request, id=workflow_id, task_queue=task_queue)
+    print(f"started {args.pipeline} workflow {workflow_id}", file=sys.stderr)
     return await handle.result() if wait else None
 
 
 def _print_result(result) -> None:
-    print(json.dumps(dataclasses.asdict(result), indent=2, default=str))
+    data = dataclasses.asdict(result) if dataclasses.is_dataclass(result) else result
+    print(json.dumps(data, indent=2, default=str))
+
+
+def upload_raw(zip_path: Path, out: str, episodes: int) -> int:
+    """Extract the first `episodes` Zarr episodes from a zip and upload them as a raw channel."""
+    from pai_k8s.tasks.ingest_zarr import _extract
+
+    with tempfile.TemporaryDirectory() as tmp:
+        _extract(Path(zip_path), Path(tmp), episodes or None)
+        store = storage.store_for(out)
+        if isinstance(store, storage.S3Store):
+            store.ensure_bucket(out)
+        return store.upload_dir(Path(tmp), out)
+
+
+def cmd_upload_raw(args) -> None:
+    print(f"uploaded {upload_raw(Path(args.zip), args.out, args.episodes)} files to {args.out}")
 
 
 def cmd_run(args) -> None:
@@ -88,8 +128,9 @@ def cmd_run(args) -> None:
 
     async def go():
         client = await Client.connect(settings.temporal_address, namespace=settings.temporal_namespace)
-        return await _execute(client, _request(args), settings.task_queue,
-                              args.run_id or f"pai-{uuid.uuid4().hex[:8]}", wait=not args.no_wait)
+        return await _execute(client, args, settings.task_queue,
+                              args.run_id or f"pai-{args.pipeline}-{uuid.uuid4().hex[:8]}",
+                              wait=not args.no_wait)
 
     result = asyncio.run(go())
     if result is not None:
@@ -100,13 +141,12 @@ def cmd_wait(args) -> None:
     from temporalio.client import Client
 
     from pai_k8s.config import Settings
-    from pai_k8s.orchestration.workflows import TrainEvalResult
 
     settings = Settings.from_env()
 
     async def go():
         client = await Client.connect(settings.temporal_address, namespace=settings.temporal_namespace)
-        return await client.get_workflow_handle(args.run_id, result_type=TrainEvalResult).result()
+        return await client.get_workflow_handle(args.run_id).result()
 
     _print_result(asyncio.run(go()))
 
@@ -137,10 +177,16 @@ def cmd_local_run(args) -> None:
 
     root = Path(args.root).resolve()
     root.mkdir(parents=True, exist_ok=True)
-    args.dataset = args.dataset or (root / "datasets" / "demo").as_uri()
     args.artifact_root = args.artifact_root or (root / "artifacts").as_uri()
-    if args.dataset.startswith("file:") and not storage.FileStore.path(args.dataset).exists():
-        write_demo_dataset(storage.FileStore.path(args.dataset), 8)
+    if args.pipeline == "train-eval":
+        args.dataset = args.dataset or (root / "datasets" / "demo").as_uri()
+        if args.dataset.startswith("file:") and not storage.FileStore.path(args.dataset).exists():
+            write_demo_dataset(storage.FileStore.path(args.dataset), 8)
+    if args.pipeline == "flywheel" and not args.raw and args.raw_zip:
+        args.raw = (root / "raw" / Path(args.raw_zip).stem).as_uri()
+        if not storage.FileStore.path(args.raw).exists():
+            print(f"extracting {args.max_episodes} episodes from {args.raw_zip}", file=sys.stderr)
+            upload_raw(Path(args.raw_zip), args.raw, args.max_episodes)
     settings = Settings(task_queue="pai-local", max_concurrent_tasks=4)
     if args.executor == "osmo":
         from pai_k8s.orchestration.worker import build_executor
@@ -158,7 +204,7 @@ def cmd_local_run(args) -> None:
         async with env_cm as env:
             with ThreadPoolExecutor(max_workers=4) as pool:
                 async with build_worker(env.client, settings, executor, registry, pool):
-                    return await _execute(env.client, _request(args), settings.task_queue,
+                    return await _execute(env.client, args, settings.task_queue,
                                           args.run_id or f"pai-local-{uuid.uuid4().hex[:8]}")
 
     _print_result(asyncio.run(go()))
@@ -202,7 +248,16 @@ def dump_k8s_yaml(obj, stream=None):
 
 
 def _pipeline_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--model-name", default="gr00t-demo")
+    p.add_argument("--pipeline", default="train-eval", choices=["train-eval", "flywheel", "rl"])
+    p.add_argument("--dataset", default=None, help="train-eval: LeRobot dataset URI")
+    p.add_argument("--raw", default=None, help="flywheel: raw Zarr episodes URI")
+    p.add_argument("--max-episodes", type=int, default=3, help="flywheel: raw episodes to ingest (0 = all)")
+    p.add_argument("--synthetic-variants", type=int, default=2, help="flywheel: per real episode; 0 = none")
+    p.add_argument("--serve-policy", action="store_true",
+                   help="evaluate through a policy-server service instead of loading the checkpoint")
+    p.add_argument("--num-envs", type=int, default=16, help="rl: parallel environments")
+    p.add_argument("--iterations", type=int, default=40, help="rl: training iterations")
+    p.add_argument("--model-name", default=None)
     p.add_argument("--profile", default="cpu-mock", help="workload profile: cpu-mock | gpu")
     p.add_argument("--max-steps", type=int, default=300)
     p.add_argument("--task", default="pick_and_place_ur3")
@@ -222,10 +277,16 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--episodes", type=int, default=8)
     p.set_defaults(func=cmd_demo_dataset)
 
+    p = sub.add_parser("upload-raw", help="upload raw Zarr episodes extracted from a zip")
+    p.add_argument("--zip", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--episodes", type=int, default=3, help="first N episodes (0 = all)")
+    p.set_defaults(func=cmd_upload_raw)
+
     p = sub.add_parser("local-run")
     _pipeline_args(p)
     p.add_argument("--root", default=".pai-local")
-    p.add_argument("--dataset", default=None)
+    p.add_argument("--raw-zip", default=None, help="flywheel: extract --max-episodes from this zip")
     p.add_argument("--artifact-root", default=None)
     p.add_argument("--registry", default="store", help="store | noop | wandb")
     p.add_argument("--executor", default="local", choices=["local", "osmo"],
@@ -234,7 +295,6 @@ def main(argv: list[str] | None = None) -> None:
 
     p = sub.add_parser("run")
     _pipeline_args(p)
-    p.add_argument("--dataset", required=True)
     p.add_argument("--artifact-root", required=True)
     p.add_argument("--no-wait", action="store_true", help="start the run and return")
     p.set_defaults(func=cmd_run)

@@ -11,8 +11,8 @@ from __future__ import annotations
 from temporalio import activity
 from temporalio.exceptions import ApplicationError, CancelledError
 
-from pai_k8s.executors.base import Executor, TaskFailed
-from pai_k8s.models import TaskResult, TaskSpec
+from pai_k8s.executors.base import Executor, ServicesUnsupported, TaskFailed
+from pai_k8s.models import ServiceEndpoint, TaskResult, TaskSpec
 from pai_k8s.registry.base import ModelCandidate, ModelRegistry, RegisteredModel
 
 
@@ -56,6 +56,25 @@ class PipelineActivities:
             if not activity.is_worker_shutdown():
                 self.executor.abort(spec)
             raise
+
+    @activity.defn(name="start_service")
+    def start_service(self, spec: TaskSpec) -> ServiceEndpoint:
+        activity.logger.info("starting service %s (%s/%s) on %s", spec.step, spec.workload, spec.profile,
+                             self.executor.name)
+        try:
+            return self.executor.start_service(spec, activity.heartbeat)
+        except TaskFailed as e:
+            raise ApplicationError(str(e), {"step": spec.step}, type="TaskFailed") from e
+        except ServicesUnsupported as e:
+            raise ApplicationError(str(e), type="Unsupported", non_retryable=True) from e
+        except BaseException:
+            if not activity.is_worker_shutdown():
+                self.executor.stop_service(spec)
+            raise
+
+    @activity.defn(name="stop_service")
+    def stop_service(self, spec: TaskSpec) -> None:
+        self.executor.stop_service(spec)
 
     @activity.defn(name="register_model")
     def register_model(self, candidate: ModelCandidate) -> RegisteredModel:

@@ -14,7 +14,9 @@ dependencies = [
 
 [project.optional-dependencies]
 wandb = ["wandb>=0.19"]
-dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+# Real data ingest (Zarr teleop episodes -> LeRobot v2) and dataset tasks.
+data = ["zarr>=3", "numpy>=1.26", "pandas>=2.1", "pyarrow>=15", "opencv-python-headless>=4.9"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "physical-ai-on-k8s[data]"]
 
 [project.scripts]
 pai = "pai_k8s.cli:main"

@@ -11,6 +11,10 @@ Pod layout (the same pattern Argo Workflows uses):
 images running as any user can use them) mounted individually, so images that keep code in
 /opt/ml/code still see it.
 
+Service workloads (`kind: service`, e.g. a policy server) become a Deployment + ClusterIP
+Service with the same stage-in init container, no stage-out, and a readiness probe on the
+workload's health path; they are reachable at http://<name>.<namespace>.svc:<port>.
+
 Plain Jobs and the default scheduler are enough for single-node work. Multi-node
 training would add gang scheduling (Kueue/Volcano) and a JobSet/PyTorchJob instead.
 """
@@ -27,7 +31,7 @@ from typing import Any
 from pai_k8s import contract
 from pai_k8s.catalog import Catalog, WorkloadProfile
 from pai_k8s.executors.base import Heartbeat, TaskFailed, collect_result
-from pai_k8s.models import TaskResult, TaskSpec
+from pai_k8s.models import ServiceEndpoint, TaskResult, TaskSpec
 
 MAIN = "main"
 STAGE_IN = "stage-in"
@@ -35,6 +39,7 @@ STAGE_OUT = "stage-out"
 LABEL_RUN = "pai.dev/run-id"
 LABEL_STEP = "pai.dev/step"
 LABEL_WORKLOAD = "pai.dev/workload"
+LABEL_SERVICE = "pai.dev/service"
 # Waiting reasons that will not fix themselves.
 FATAL_WAITING = {"ErrImagePull", "ImagePullBackOff", "InvalidImageName", "CreateContainerConfigError",
                  "CreateContainerError"}
@@ -66,6 +71,12 @@ def job_name(spec: TaskSpec) -> str:
     digest = hashlib.sha256(f"{spec.run_id}/{spec.step}".encode()).hexdigest()[:10]
     step = re.sub(r"[^a-z0-9-]", "-", spec.step.lower()).strip("-")[:40]
     return f"pai-{step}-{digest}"
+
+
+def service_name(spec: TaskSpec) -> str:
+    digest = hashlib.sha256(f"{spec.run_id}/{spec.step}".encode()).hexdigest()[:10]
+    step = re.sub(r"[^a-z0-9-]", "-", spec.step.lower()).strip("-")[:30]
+    return f"pai-svc-{step}-{digest}"
 
 
 def _wrapped(command: list[str]) -> list[str]:
@@ -166,6 +177,52 @@ def build_job(spec: TaskSpec, profile: WorkloadProfile, runtime_image: str,
     }
 
 
+def build_service(spec: TaskSpec, profile: WorkloadProfile, runtime_image: str,
+                  settings: KubernetesSettings) -> list[dict[str, Any]]:
+    """Deployment + Service for a `kind: service` workload (reuses the Job's pod pieces)."""
+    if profile.kind != "service" or not profile.port:
+        raise ValueError(f"{profile.workload} is not a service workload")
+    name = service_name(spec)
+    job = build_job(spec, profile, runtime_image, settings)
+    template = job["spec"]["template"]
+    pod = template["spec"]
+    main = next(c for c in pod["containers"] if c["name"] == MAIN)
+    main["command"] = list(profile.command)
+    main["env"] = _env({**profile.env, **contract.task_env(spec.inputs, spec.hyperparameters),
+                        "PAI_SERVICE_PORT": str(profile.port)})
+    main["ports"] = [{"name": "http", "containerPort": profile.port}]
+    main["readinessProbe"] = {"httpGet": {"path": profile.health_path, "port": profile.port},
+                              "periodSeconds": 5, "failureThreshold": 3}
+    # No stage-out, so no exit-code status volume, in any container.
+    for container in [main, *pod["initContainers"]]:
+        container["volumeMounts"] = [m for m in container["volumeMounts"] if m["name"] != "status"]
+    pod["containers"] = [main]
+    pod["volumes"] = [v for v in pod["volumes"] if v["name"] != "status"]
+    pod["restartPolicy"] = "Always"
+    labels = {**job["metadata"]["labels"], LABEL_SERVICE: name}
+    template["metadata"]["labels"] = labels
+    meta = {"name": name, "namespace": settings.namespace, "labels": labels,
+            "annotations": job["metadata"]["annotations"]}
+    deployment = {
+        "apiVersion": "apps/v1", "kind": "Deployment", "metadata": meta,
+        "spec": {"replicas": 1, "selector": {"matchLabels": {LABEL_SERVICE: name}}, "template": template},
+    }
+    service = {
+        "apiVersion": "v1", "kind": "Service", "metadata": dict(meta),
+        "spec": {"selector": {LABEL_SERVICE: name},
+                 "ports": [{"name": "http", "port": profile.port, "targetPort": profile.port}]},
+    }
+    return [deployment, service]
+
+
+# API answers that mean the object itself is wrong: retrying cannot help.
+_INVALID = {400, 403, 422}
+
+
+def _rejected(what: str, e) -> TaskFailed:
+    return TaskFailed(f"{what} rejected by the API server (HTTP {e.status}): {e.body or e.reason}")
+
+
 class KubernetesExecutor:
     name = "kubernetes"
 
@@ -182,9 +239,12 @@ class KubernetesExecutor:
         self.settings = settings
         self.batch = client.BatchV1Api(api_client)
         self.core = client.CoreV1Api(api_client)
+        self.apps = client.AppsV1Api(api_client)
 
     def manifest(self, spec: TaskSpec) -> dict[str, Any]:
         profile = self.catalog.profile(spec.workload, spec.profile)
+        if profile.kind != "job":
+            raise TaskFailed(f"{spec.workload} is a {profile.kind}, not a job: use start_service")
         return build_job(spec, profile, self.catalog.runtime_image, self.settings)
 
     def run(self, spec: TaskSpec, heartbeat: Heartbeat) -> TaskResult:
@@ -196,6 +256,8 @@ class KubernetesExecutor:
             self.batch.create_namespaced_job(ns, body)
             heartbeat(f"created job {name}")
         except ApiException as e:
+            if e.status in _INVALID:
+                raise _rejected(f"job {name}", e) from e
             if e.status != 409:
                 raise
             heartbeat(f"adopted existing job {name}")
@@ -215,9 +277,56 @@ class KubernetesExecutor:
             if e.status != 404:
                 raise
 
-    def _pod(self, name: str):
-        pods = self.core.list_namespaced_pod(self.settings.namespace, label_selector=f"job-name={name}").items
+    def _pod(self, name: str, selector: str | None = None):
+        pods = self.core.list_namespaced_pod(self.settings.namespace,
+                                             label_selector=selector or f"job-name={name}").items
         return pods[0] if pods else None
+
+    def start_service(self, spec: TaskSpec, heartbeat: Heartbeat) -> ServiceEndpoint:
+        from kubernetes.client.exceptions import ApiException
+
+        profile = self.catalog.profile(spec.workload, spec.profile)
+        deployment, service = build_service(spec, profile, self.catalog.runtime_image, self.settings)
+        name, ns = deployment["metadata"]["name"], self.settings.namespace
+        for create, body in ((self.apps.create_namespaced_deployment, deployment),
+                             (self.core.create_namespaced_service, service)):
+            try:
+                create(ns, body)
+            except ApiException as e:
+                if e.status in _INVALID:
+                    self.stop_service(spec)
+                    raise _rejected(f"{body['kind']} {name}", e) from e
+                if e.status != 409:  # 409: adopt the one a previous attempt created
+                    raise
+        heartbeat(f"service {name} created")
+        url = f"http://{name}.{ns}.svc:{profile.port}"
+        started = time.monotonic()
+        while True:
+            dep = self.apps.read_namespaced_deployment_status(name, ns)
+            if (dep.status.available_replicas or 0) >= 1:
+                return ServiceEndpoint(run_id=spec.run_id, step=spec.step, workload=spec.workload,
+                                       backend=self.name, handle=f"{ns}/{name}", url=url)
+            pod = self._pod(name, selector=f"{LABEL_SERVICE}={name}")
+            stuck = self._check_stuck(pod, started)
+            if stuck is None and time.monotonic() - started > spec.timeout_seconds:
+                stuck = f"not ready after {spec.timeout_seconds}s"
+            if stuck:
+                tail = self._log_tail(pod.metadata.name) if pod else ""
+                self.stop_service(spec)
+                raise TaskFailed(f"{spec.step}: service {name} cannot start: {stuck}", log_tail=tail)
+            heartbeat(f"service {name}: waiting for ready")
+            time.sleep(self.settings.poll_seconds)
+
+    def stop_service(self, spec: TaskSpec) -> None:
+        from kubernetes.client.exceptions import ApiException
+
+        name, ns = service_name(spec), self.settings.namespace
+        for delete in (self.apps.delete_namespaced_deployment, self.core.delete_namespaced_service):
+            try:
+                delete(name, ns)
+            except ApiException as e:
+                if e.status != 404:
+                    raise
 
     @staticmethod
     def _failed_container(pod) -> str:

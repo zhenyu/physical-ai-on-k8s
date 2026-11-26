@@ -268,6 +268,16 @@ class OsmoExecutor:
             heartbeat(f"OSMO workflow {name}: {status}")
             time.sleep(self.settings.poll_seconds)
 
+    def start_service(self, spec: TaskSpec, heartbeat: Heartbeat):
+        from pai_k8s.executors.base import ServicesUnsupported
+
+        raise ServicesUnsupported(
+            "OSMO tasks run to completion and are not addressable by other tasks; run service "
+            "workloads (policy servers) with the Kubernetes executor, or evaluate without one")
+
+    def stop_service(self, spec: TaskSpec) -> None:
+        pass
+
     def abort(self, spec: TaskSpec) -> None:
         existing = self._existing(spec)
         if existing and not str(existing.get("status", "")).startswith(("FAILED", "COMPLETED")):
