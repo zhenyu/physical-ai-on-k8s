@@ -1,156 +1,193 @@
 # physical-ai-on-k8s
 
-把 [aws-samples/sample-the-physical-ai-toolchain-on-aws](https://github.com/aws-samples/sample-the-physical-ai-toolchain-on-aws)
-的 Physical AI 飞轮搬到**纯 Kubernetes** 上，不依赖 SageMaker、AWS Batch、S3、ECR、Secrets Manager 或 IAM。
-编排用 **Temporal**，模型注册只定义接口（默认写对象存储，W&B 的实现已写好）。
+**English** | [简体中文](README.zh-CN.md)
 
-设计文档：[docs/design.md](docs/design.md)（平台的完整设计）。演示与验证记录：[docs/demo.md](docs/demo.md)（现在已经跑通了什么）。
+Run the [AWS Physical AI training and evaluation pipeline](https://github.com/aws-samples/sample-the-physical-ai-toolchain-on-aws)
+on **plain Kubernetes**. Temporal orchestrates the pipeline from robot demonstrations to model registration.
+The default registry stores model records in object storage. A Weights & Biases (W&B) adapter is also available.
+You can run the platform without SageMaker, AWS Batch, Amazon S3, ECR, Secrets Manager, or IAM.
 
-当前状态：**架构和 CPU 演示**。所有流水线都可以在本机（不需要集群）或任意 K8s 集群上用 CPU 跑通，
-其中数据接入、数据合并、证据校验是真实逻辑，强化学习是一个真的会学的小环境；
-GPU 负载（GR00T、Isaac Lab Arena、Isaac Lab、Cosmos）的接口和资源已经预留，见
-[docs/gpu-workloads.md](docs/gpu-workloads.md)，需要多少卡见 [docs/gpu-resource-estimate.md](docs/gpu-resource-estimate.md)。
+**Current status** — All three pipelines run on CPU, locally or on Kubernetes.
+The demos ingest and merge real datasets, validate evaluation results, and train a small CartPole policy.
+CPU stand-ins simulate GR00T, Isaac Lab Arena, and Cosmos. The GPU workload definitions are in place,
+but the GPU pipelines have not been tested on Kubernetes.
 
-## 流水线
+Read the [platform design](docs/design.en.md) for the architecture. The [demo results](docs/demo.md),
+[GPU workload guide](docs/gpu-workloads.md), and [GPU estimates](docs/gpu-resource-estimate.md) are in Chinese.
 
-```
-FlywheelWorkflow        真实示教进来 → 合成数据扩充 → 训练 → 评测 → 门禁 → 注册
-  Ingest ──► Generate ──► Merge ──► TrainEvalWorkflow（子 workflow）
-  (真实)      (Cosmos)     (真实)
+## Run locally
 
-TrainEvalWorkflow       上游 SageMaker Pipeline 的同一张图
-  FineTune ──► [PolicyServer] ──► SimEval ──► Validate ──► SuccessGate ──► Register
-  (GR00T)      (服务，可选)        (Arena)      (真实)       (workflow 内)    (ModelRegistry)
-
-  同一个 workflow 也跑强化学习：rl-train ──► rl-eval ──► Validate ──► Gate ──► Register
-```
-
-| 命令 | 流水线 |
-|---|---|
-| `pai local-run --pipeline flywheel --raw-zip ur3_episodes_001_027.zip` | 真实 UR3 遥操作数据 → LeRobot → 合成扩充 → 训练评测注册 |
-| `pai local-run --pipeline train-eval --serve-policy` | 训练 → 起策略推理服务 → 评测调用服务 → 校验 → 注册 |
-| `pai local-run --pipeline rl` | 强化学习训练 → 回放评测 → 校验 → 注册 |
-
-每一步是一个 **task**，由 executor 跑成一个 K8s Job（或本地进程，或 OSMO workflow）：
-
-```
-            ┌──────────────── Kubernetes Job (一个 task) ────────────────┐
- inputs ──► │ init: stage-in   下载各 channel 到 /opt/ml/input/data/<ch>   │
- (S3 API)   │ main: 负载镜像   原样运行，读 SM_CHANNEL_* / SM_HP_*          │
-            │ side: stage-out  等 main 退出，上传 /opt/ml/model → output_uri│ ──► outputs
-            └────────────────────────────────────────────────────────────┘
-```
-
-长期运行的负载（`kind: service`，比如策略推理服务）是 Deployment + Service，就绪后把地址交给下游步骤，用完由
-workflow 停掉（失败或取消时也会停）。
-
-- **任务约定沿用 SageMaker 的目录和环境变量**（`/opt/ml/model`、`SM_CHANNEL_<NAME>`、`SM_HP_<NAME>`）。
-  上游 NVIDIA/AWS 的训练和评测镜像因此**不用改代码**。详见 [src/pai_k8s/contract.py](src/pai_k8s/contract.py)。
-- **对象存储只认 S3 API**：SeaweedFS、Ceph RGW、MinIO、Garage 都可以，通过 `S3_ENDPOINT_URL` 指过去；也支持 `file://`。
-- **调度**：单机任务用默认调度器的普通 Job 就够了；多集群、配额、抢占交给可选的 OSMO 执行层。
-- **容错**：Job 和服务的名字由 (run, step) 确定。worker 重启时正在跑的 Job 不会被删，下一次重试接管它；
-  workflow 被取消时才删，释放 GPU。都在集群里实测过。
-- **证据链**：validate 校验成功率和逐任务、逐回合记录一致，并且被评测的 checkpoint（或被服务的 checkpoint）
-  就是要注册的那个（内容摘要相同）。注册的版本号就是这个摘要。
-
-## 和 AWS 版本的对应
-
-| AWS 版本 | 这里 | 状态 |
-|---|---|---|
-| 数据接入（Zarr → LeRobot） | `ingest` | 真实，复用上游转换器 |
-| Cosmos 世界模型生成 | `generate` + `cosmos-server` | CPU 替身；GPU 客户端待开发 |
-| GR00T 微调（SageMaker / Batch） | `finetune` | CPU 替身；GPU 用上游镜像 |
-| GR00T 推理服务（SageMaker endpoint） | `policy-server`（service） | CPU 替身，同一 HTTP 接口 |
-| Isaac Lab Arena 评测 + 校验 + 门禁 + 注册 | `simeval` + `validate` + workflow | 校验是真实逻辑 |
-| Isaac Lab 强化学习 | `rl-train` + `rl-eval` | 真实小型 RL；GPU 用上游镜像 |
-| SageMaker Pipelines | Temporal workflow | |
-| SageMaker Model Registry | `ModelRegistry` 接口 | |
-| OSMO on EKS | `OsmoExecutor` + 本地 OSMO | 见 [docs/osmo.md](docs/osmo.md) |
-| S3、ECR | 任意 S3 兼容存储、任意镜像仓库 | |
-| Terraform（基础设施） | Helm chart + Terraform 模块 | 见 docs/install.md |
-| IAM、Secrets Manager、CloudWatch | 不在本仓库范围 | |
-
-## 代码结构
-
-```
-src/pai_k8s/
-  contract.py            任务约定：目录、环境变量
-  workloads.yaml         workload 目录：kind（job/service）、每个 profile 的镜像、命令、资源、节点选择
-  catalog.py, storage.py, lerobot.py, digest.py
-  executors/
-    kubernetes.py        task → Job；service → Deployment + Service；接管、失败诊断
-    local.py             本地子进程（服务在空闲端口上）
-    osmo.py              NVIDIA OSMO workflow，见 docs/osmo.md
-  orchestration/
-    workflows.py         TrainEvalWorkflow、FlywheelWorkflow
-    activities.py        run_task / start_service / stop_service / register_model，中断策略
-    worker.py            pai-worker
-  registry/              ModelRegistry 接口；store（默认）/ noop / wandb
-  runtime/task_cli.py    pai-task stage-in / stage-out
-  tasks/
-    ingest_zarr.py       真实：Zarr 遥操作 → LeRobot v2（vendor/ 里是上游转换器原文）
-    mock_generate.py     Cosmos Transfer 的 CPU 替身
-    merge_datasets.py    真实：合并 LeRobot 数据集（重编号、合并任务表、重算统计）
-    mock_finetune.py     GR00T 微调替身
-    mock_policy_server.py  GR00T 推理服务替身（/ping、/invocations、/info）
-    mock_simeval.py      Arena 评测替身（可通过 policy_server_url 调用服务）
-    rl_train.py, rl_eval.py, cartpole.py   真实的小型 RL（Isaac Lab 的替身）
-    validate.py          真实：评测证据校验
-charts/physical-ai/      一站式 Helm chart
-infra/terraform/         Terraform 模块（包装 chart）
-deploy/                  kind 配置、本地 OSMO
-docs/                    design.md、demo.md、install.md、gpu-workloads.md、gpu-resource-estimate.md、osmo.md
-```
-
-## 本地跑（不需要集群）
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/) to run the reinforcement learning demo without a cluster.
 
 ```sh
-uv venv --python 3.12 && uv pip install -e ".[dev]"
-pai local-run --pipeline flywheel --raw-zip <上游 repo>/training/data/ur3_episodes_001_027.zip --max-episodes 3 --serve-policy
+uv venv --python 3.12
+uv pip install -e ".[dev]"
+source .venv/bin/activate  # PowerShell users can run .\.venv\Scripts\Activate.ps1
 pai local-run --pipeline rl
-pytest                            # 37 个测试，含三条流水线端到端
 ```
 
-`pai local-run` 内嵌 Temporal dev server，stdout 只输出结果 JSON。
+To run the full pipeline, set `UPSTREAM` to the path of a local checkout of the AWS sample linked above.
 
-## 在 Kubernetes 上安装
+```sh
+pai local-run --pipeline flywheel \
+  --raw-zip "$UPSTREAM/training/data/ur3_episodes_001_027.zip" \
+  --max-episodes 3 --serve-policy
+```
 
-一条命令装齐 worker、RBAC、workload 目录、Temporal、对象存储（演示默认值，生产可指向已有服务）：
+`pai local-run` starts a Temporal development server and writes only the JSON result to stdout.
+Run `pytest` to test the project, including all three pipelines end to end.
+
+## Pipelines
+
+| Command | What it runs |
+|---|---|
+| `pai local-run --pipeline flywheel --raw-zip ur3_episodes_001_027.zip` | Convert UR3 teleoperation data to LeRobot, augment it, then train and evaluate a model |
+| `pai local-run --pipeline train-eval --serve-policy` | Train a policy, start an inference service, and evaluate the policy through its HTTP API |
+| `pai local-run --pipeline rl` | Train a reinforcement learning policy and evaluate it in replay episodes |
+
+All three paths validate the results and register the model only if it meets the success threshold.
+`FlywheelWorkflow` calls `TrainEvalWorkflow` as a child workflow. The latter follows the upstream SageMaker pipeline
+and also supports reinforcement learning.
+
+```text
+FlywheelWorkflow
+  Ingest → Generate → Merge → TrainEvalWorkflow
+
+TrainEvalWorkflow
+  FineTune → [PolicyServer] → SimEval → Validate → SuccessGate → Register
+  rl-train → rl-eval                  → Validate → SuccessGate → Register
+```
+
+### Task execution
+
+An executor runs each task as a Kubernetes Job, a local process, or an OSMO workflow.
+On Kubernetes, each Job handles three stages.
+
+| Container | Responsibility |
+|---|---|
+| Init (`stage-in`) | Download each input channel to `/opt/ml/input/data/<channel>` |
+| Main | Run the workload image with `SM_CHANNEL_*` and `SM_HP_*` environment variables |
+| Sidecar (`stage-out`) | Wait for the main container to exit, then upload `/opt/ml/model` to `output_uri` |
+
+For long-running workloads such as policy inference, the Kubernetes executor creates a Deployment and a Service.
+Once the service is ready, the workflow passes its address to downstream steps and stops it after use,
+including when the workflow fails or is canceled.
+
+- **Workload compatibility** — The [task contract](src/pai_k8s/contract.py) follows SageMaker directory and environment
+  variable conventions so upstream NVIDIA and AWS training and evaluation images can run unchanged.
+- **Storage** — Set `S3_ENDPOINT_URL` to an S3-compatible service such as SeaweedFS, Ceph RGW, MinIO, or Garage.
+  Local runs also support `file://` URIs.
+- **Scheduling** — Single-node Jobs use the default Kubernetes scheduler. OSMO adds multi-cluster scheduling,
+  quotas, and preemption.
+- **Recovery** — Job and service names derive from the run and step IDs. After a worker restart, a retry takes
+  over the running Job. Cancellation deletes the resources to free GPUs. Both cases have been tested on a cluster.
+- **Model verification** — The validation step checks the success rate against per-task and per-episode records.
+  It also verifies that the evaluated or served checkpoint matches the registration candidate by content digest.
+  That digest becomes the registered model version.
+
+## Install on Kubernetes
+
+The Helm chart installs the worker, RBAC rules, workload catalog, Temporal, and object storage with demo defaults.
+Production deployments can use existing services.
 
 ```sh
 helm install pai charts/physical-ai -n physical-ai --create-namespace --wait
-# 或者 IaC：
-terraform -chdir=infra/terraform init && terraform -chdir=infra/terraform apply -var-file=examples/dev.tfvars
 ```
 
-然后在 worker 里跑流水线（`helm status pai -n physical-ai` 会打印这些命令）：
+You can also deploy the chart with Terraform.
+
+```sh
+terraform -chdir=infra/terraform init
+terraform -chdir=infra/terraform apply -var-file=examples/dev.tfvars
+```
+
+Run the pipelines from the worker. For the local upload command, set `S3_ENDPOINT_URL` to the cluster's
+object storage endpoint and make sure the UR3 archive is in the current directory.
 
 ```sh
 W="kubectl -n physical-ai exec deploy/pai-physical-ai-worker --"
 $W pai run --pipeline rl --artifact-root s3://pai-artifacts --run-id rl-1
-pai upload-raw --zip ur3_episodes_001_027.zip --episodes 3 --out s3://pai-artifacts/raw/ur3   # S3_ENDPOINT_URL 指向集群存储
+pai upload-raw --zip ur3_episodes_001_027.zip --episodes 3 --out s3://pai-artifacts/raw/ur3
 $W pai run --pipeline flywheel --raw s3://pai-artifacts/raw/ur3 --serve-policy --artifact-root s3://pai-artifacts --run-id fly-1
-kubectl -n physical-ai port-forward svc/pai-physical-ai-temporal 8233     # Temporal UI
+kubectl -n physical-ai port-forward svc/pai-physical-ai-temporal 8233  # Temporal UI
 ```
 
-本地 kind 一键演示：`scripts/dev-up.sh`。完整说明（生产配置、升级、卸载、验证记录）见 [docs/install.md](docs/install.md)。
-`pai render-job --workload simeval --profile gpu` 打印任意 task 会生成的 Job 清单。
+- Run `helm status pai -n physical-ai` to see the deployment instructions again.
+- Use [scripts/dev-up.sh](scripts/dev-up.sh) for a local kind demo.
+- Preview a GPU Job manifest with `pai render-job --workload simeval --profile gpu`.
+- See the [installation guide](docs/install.md) for production settings, upgrades, removal, and verification results.
 
-## 用 OSMO 执行（可选）
+## Optional OSMO execution
 
-`PAI_EXECUTOR=osmo` 时每个 task 提交为一个 OSMO workflow：Temporal 仍然管流水线，OSMO 管放到哪个集群、
-GPU 配额、抢占和交互式调试，并且边缘集群（NAT 后面）可以主动接入。服务型负载不走 OSMO。
-见 [docs/osmo.md](docs/osmo.md)。
+Set `PAI_EXECUTOR=osmo` to submit each task as an OSMO workflow. Temporal still controls the pipeline.
+OSMO handles cluster placement, GPU quotas, preemption, and interactive debugging. Edge clusters behind NAT
+can connect outbound to the OSMO control plane. The OSMO executor does not run service workloads.
+See the [OSMO guide](docs/osmo.md).
 
-## 模型注册
+## Model registry
 
-`ModelRegistry.register(candidate) -> RegisteredModel`，对同一个 checkpoint 摘要幂等。
-`PAI_REGISTRY=store|noop|wandb` 选择实现。W&B 版本把 checkpoint 作为引用型 model artifact 记录并 link 到 registry，
-**还没有在真实的 W&B 上跑过**。
+`ModelRegistry.register(candidate) -> RegisteredModel` is idempotent for a given checkpoint digest.
+Set `PAI_REGISTRY` to `store` (default), `noop`, or `wandb`. The W&B adapter records the checkpoint as a
+reference artifact and links it to the registry. **The adapter has not been tested against a live W&B instance.**
 
-## 尚未完成
+## Mapping to the AWS reference implementation
 
-- GPU 负载没有在 K8s 上跑过（没有卡）；三个 GPU 部件待开发：Cosmos 客户端、Isaac Lab 评测脚本、
-  Arena 指标里的 `checkpoint_digest`（见 docs/gpu-workloads.md）。
-- 多机分布式训练（JobSet / PyTorchJob + 整组调度）。
-- 生产部署的外部依赖（Temporal + PostgreSQL、S3、W&B）chart 已支持接入，但没有在真实服务上验证过。
+| AWS reference | Kubernetes implementation | Status |
+|---|---|---|
+| Zarr to LeRobot ingestion | `ingest` | Uses the upstream converter |
+| Cosmos world model generation | `generate` + `cosmos-server` | CPU stand-in. GPU client pending |
+| GR00T fine-tuning on SageMaker or Batch | `finetune` | CPU stand-in. GPU profile targets the upstream image |
+| GR00T SageMaker endpoint | `policy-server` service | CPU stand-in with the same HTTP API |
+| Isaac Lab Arena evaluation, validation, gating, registration | `simeval` + `validate` + workflow | CPU evaluation stand-in with real validation |
+| Isaac Lab reinforcement learning | `rl-train` + `rl-eval` | CartPole on CPU. GPU profile targets the upstream image |
+| SageMaker Pipelines | Temporal workflows | |
+| SageMaker Model Registry | `ModelRegistry` interface | |
+| OSMO on EKS | `OsmoExecutor` + local OSMO | [OSMO setup](docs/osmo.md) |
+| Amazon S3 and ECR | Any S3-compatible storage and container registry | |
+| Terraform infrastructure | Helm chart and Terraform module | [Installation guide](docs/install.md) |
+| IAM, Secrets Manager, CloudWatch | Outside the scope of this repository | |
+
+## Repository layout
+
+```text
+src/pai_k8s/
+  contract.py              Task directories and environment variables
+  workloads.yaml           Job and service profiles, images, commands, resources, node selectors
+  catalog.py, storage.py, lerobot.py, digest.py
+  executors/
+    kubernetes.py          Jobs, Deployments, Services, recovery, failure diagnostics
+    local.py               Local subprocesses and services on available ports
+    osmo.py                NVIDIA OSMO workflows
+  orchestration/
+    workflows.py           TrainEvalWorkflow and FlywheelWorkflow
+    activities.py          Task execution, service lifecycle, registration, cancellation
+    worker.py              pai-worker
+  registry/                ModelRegistry implementations (store, noop, wandb)
+  runtime/task_cli.py      pai-task stage-in and stage-out
+  tasks/
+    ingest_zarr.py         Zarr teleoperation data to LeRobot v2 via the converter in vendor/
+    mock_generate.py       CPU stand-in for Cosmos Transfer
+    merge_datasets.py      Renumber episodes, merge task tables, recompute statistics
+    mock_finetune.py       GR00T fine-tuning stand-in
+    mock_policy_server.py  GR00T HTTP stand-in (/ping, /invocations, /info)
+    mock_simeval.py        Arena stand-in with optional policy_server_url
+    rl_train.py, rl_eval.py, cartpole.py   Small RL demo in place of Isaac Lab
+    validate.py            Evaluation evidence checks
+charts/physical-ai/        Helm chart
+infra/terraform/           Terraform wrapper for the chart
+deploy/                    kind configuration and local OSMO setup
+docs/                      Architecture, demos, installation, GPU sizing, OSMO
+```
+
+## Remaining work
+
+- Implement the Cosmos GPU client and Isaac Lab evaluation script, add `checkpoint_digest` to Arena metrics,
+  and test the [GPU workloads](docs/gpu-workloads.md) on Kubernetes.
+- Add multi-node distributed training with JobSet or PyTorchJob and gang scheduling.
+- Verify the chart against external production services, including Temporal with PostgreSQL, S3, and W&B.
+
+## License
+
+This project is licensed under the [Apache License 2.0](LICENSE).
+The [Zarr to LeRobot converter](src/pai_k8s/tasks/vendor/convert_zarr_to_lerobot.py) comes from the AWS sample
+and retains its original copyright notice.

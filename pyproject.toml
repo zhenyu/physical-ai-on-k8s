@@ -3,6 +3,7 @@ name = "physical-ai-on-k8s"
 version = "0.1.0"
 description = "Physical AI training/evaluation pipeline on plain Kubernetes, orchestrated by Temporal"
 readme = "README.md"
+license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "temporalio>=1.9",
